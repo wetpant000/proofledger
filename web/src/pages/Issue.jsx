@@ -3,6 +3,8 @@ import Papa from 'papaparse'
 import JSZip from 'jszip'
 import { reader, issueBatch, anchorBatchTx, revokeCert, revokeAnchoredTx, certsOfIssuerAll, hashBytes, isAddress, explain, shortHex, cfg, isLocal, explorerTx, explorerAddress, txIndex } from '../chain.js'
 import { makeKit } from '../disclosure.js'
+import { loadTemplates, pickTemplate } from '../templates.js'
+import Designer from './Designer.jsx'
 import { buildCertificatePdf, download, fileName, verifyUrl } from '../certificate.js'
 import { TYPES, TYPE_NAMES, COMMON, fieldsOf, blankFor, validate, keyOfColumn, normalise, templateRows, colOf } from '../credentials.js'
 import { readRecipients, readDelimited } from '../importers.js'
@@ -16,13 +18,13 @@ const details = (f) => (TYPES[f.credType]?.fields || []).map((fd) => f[fd.k]).fi
 
 /** Builds each PDF (its ID derived from the selective-disclosure kit), hashes it, then registers the set in ONE
  *  transaction: either stored per certificate, or anchored as one Merkle root (mode 'merkle'). */
-async function issueSet(wallet, issuerName, list, setStage, label = '', mode = 'stored') {
+async function issueSet(wallet, issuerName, list, setStage, label = '', mode = 'stored', templateFor = () => null) {
   const made = []
   for (const [i, f] of list.entries()) {
     setStage(`${label}Building PDF ${i + 1} of ${list.length}…`)
     const { certId, kit } = makeKit(f, issuerName)
     const full = { ...f, certId, issuerName }
-    const bytes = await buildCertificatePdf(full)
+    const bytes = await buildCertificatePdf(full, templateFor(f.credType))
     made.push({ ...full, bytes, docHash: hashBytes(bytes), kit })
   }
   const items = made.map((m) => ({ certId: m.certId, docHash: m.docHash, student: m.student, credType: m.credType }))
@@ -43,6 +45,11 @@ export default function Issue({ wallet }) {
   const [issuer, setIssuer] = useState(null)
   const [tab, setTab] = useState('single')
   const [refresh, setRefresh] = useState(0)
+  const [templates, setTemplates] = useState({})
+
+  useEffect(() => {
+    if (wallet) loadTemplates(wallet.address).then(setTemplates).catch(() => setTemplates({}))
+  }, [wallet?.address])
 
   useEffect(() => {
     setIssuer(null)
@@ -63,18 +70,34 @@ export default function Issue({ wallet }) {
         </p>
       </section>
       <div className="tabs">
-        {[['single', 'Single certificate'], ['bulk', 'Bulk upload'], ['issued', 'Issued & revoke']].map(([k, v]) => (
+        {[['single', 'Single certificate'], ['bulk', 'Bulk upload'], ['issued', 'Issued & revoke'], ['design', 'Certificate design']].map(([k, v]) => (
           <button key={k} className={tab === k ? 'on' : 'ghost'} onClick={() => setTab(k)}>
             {v}
           </button>
         ))}
       </div>
-      {tab === 'single' && <Single wallet={wallet} issuer={issuer} onDone={() => setRefresh((n) => n + 1)} />}
-      {tab === 'bulk' && <Bulk wallet={wallet} issuer={issuer} onDone={() => setRefresh((n) => n + 1)} />}
+      {tab === 'single' && <Single wallet={wallet} issuer={issuer} templates={templates} onDone={() => setRefresh((n) => n + 1)} />}
+      {tab === 'bulk' && <Bulk wallet={wallet} issuer={issuer} templates={templates} onDone={() => setRefresh((n) => n + 1)} />}
+      {tab === 'design' && <Designer wallet={wallet} issuer={issuer} onSaved={setTemplates} />}
       {tab === 'issued' && <Issued wallet={wallet} refresh={refresh} />}
     </div>
   )
 }
+
+/** Own design or the built-in layout: the choice is always there, even when a design is saved. */
+function DesignPicker({ templates, types, value, onChange }) {
+  const own = types.map((t) => pickTemplate(templates, t)).filter(Boolean)
+  const names = [...new Set(own.map((t) => t.name))]
+  return (
+    <L label="Certificate design">
+      <select value={own.length ? value : 'builtin'} onChange={(e) => onChange(e.target.value)} disabled={!own.length}>
+        {own.length > 0 && <option value="own">Our design: {names.join(', ')}</option>}
+        <option value="builtin">Built-in ProofLedger layout (no template needed)</option>
+      </select>
+    </L>
+  )
+}
+const templateChooser = (templates, choice) => (type) => (choice === 'own' ? pickTemplate(templates, type) : null)
 
 function TypePicker({ value, onChange }) {
   return (
@@ -116,7 +139,8 @@ function Field({ fd, value, onChange }) {
   )
 }
 
-function Single({ wallet, issuer, onDone }) {
+function Single({ wallet, issuer, templates, onDone }) {
+  const [design, setDesign] = useState('own')
   const [f, setF] = useState(() => ({ ...blankFor('Degree'), credType: 'Degree' }))
   const [stage, setStage] = useState('')
   const [err, setErr] = useState('')
@@ -130,7 +154,7 @@ function Single({ wallet, issuer, onDone }) {
     const problems = validate(f, isAddress)
     if (problems.length) return setErr(problems.join(' · '))
     try {
-      const { tx, made } = await issueSet(wallet, issuer.name, [f], setStage)
+      const { tx, made } = await issueSet(wallet, issuer.name, [f], setStage, '', 'stored', templateChooser(templates, design))
       setDone({ tx, cert: made[0] })
       onDone()
     } catch (e) {
@@ -144,6 +168,7 @@ function Single({ wallet, issuer, onDone }) {
     <form className="card form" onSubmit={submit}>
       <div className="grid2">
         <TypePicker value={f.credType} onChange={setType} />
+        <DesignPicker templates={templates} types={[f.credType]} value={design} onChange={setDesign} />
       </div>
       <h3 className="h-card">RECIPIENT</h3>
       <div className="grid2">
@@ -169,7 +194,8 @@ function Single({ wallet, issuer, onDone }) {
   )
 }
 
-function Bulk({ wallet, issuer, onDone }) {
+function Bulk({ wallet, issuer, templates, onDone }) {
+  const [design, setDesign] = useState('own')
   const [type, setType] = useState('Degree')
   const [mode, setMode] = useState('merkle')
   const [rows, setRows] = useState([])
@@ -230,7 +256,7 @@ function Bulk({ wallet, issuer, onDone }) {
       update(lines, () => ({ status: 'issuing', error: '' }))
       try {
         const label = chunks.length > 1 ? `Batch ${k + 1} of ${chunks.length}: ` : ''
-        const { tx, made } = await issueSet(wallet, issuer.name, chunk.map((r) => r.f), setStage, label, mode)
+        const { tx, made } = await issueSet(wallet, issuer.name, chunk.map((r) => r.f), setStage, label, mode, templateChooser(templates, design))
         update(lines, (r) => ({ status: 'issued', tx, cert: made[lines.indexOf(r.line)] }))
         onDone()
       } catch (e) {
@@ -273,6 +299,7 @@ function Bulk({ wallet, issuer, onDone }) {
               <option value="stored">Stored per certificate</option>
             </select>
           </L>
+          <DesignPicker templates={templates} types={rows.length ? [...new Set(rows.map((r) => r.f.credType))] : [type]} value={design} onChange={setDesign} />
         </div>
         <p className="muted">
           Columns for <b>{type}</b>: {fieldsOf(type).map((fd) => `${colOf(fd.k)}${fd.req ? '*' : ''}`).join(', ')}. A{' '}

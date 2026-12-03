@@ -1,7 +1,9 @@
 // Builds the certificate PDF (with its QR) in the browser. The PDF's bytes are what gets hashed.
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import QRCode from 'qrcode'
+import fontkit from '@pdf-lib/fontkit'
 import { TYPES } from './credentials.js'
+import { FIELD_DEFS, fieldText } from './templates.js'
 
 const INK = rgb(0.05, 0.23, 0.33)
 const BODY = rgb(0.25, 0.37, 0.44)
@@ -13,8 +15,10 @@ export const verifyUrl = (certId) => {
   return `${base}/#/verify?id=${certId}`
 }
 
-/** f: { certId, credType, issuerName, studentName, rollNo, student, ...the type's own fields (see credentials.js) } */
-export async function buildCertificatePdf(f) {
+/** f: { certId, credType, issuerName, studentName, rollNo, student, ...the type's own fields (see credentials.js) }
+ *  template: an institution's own design (templates.js), or none for the built-in layout. */
+export async function buildCertificatePdf(f, template = null) {
+  if (template) return buildFromTemplate(f, template)
   const pdf = await PDFDocument.create()
   pdf.setTitle(`${f.credType} — ${f.studentName}`)
   pdf.setSubject(`ProofLedger certificate ${f.certId}`)
@@ -83,6 +87,82 @@ export async function buildCertificatePdf(f) {
   page.drawText('Secured by ProofLedger · verify the original PDF file, not a copy or printout', {
     x: 60, y: 48, font: sans, size: 8, color: BODY,
   })
+  return pdf.save()
+}
+
+// ── certificates on an institution's own design ──
+const dataBytes = (dataUrl) => Uint8Array.from(atob(dataUrl.split(',')[1]), (c) => c.charCodeAt(0))
+const embedImage = (pdf, dataUrl) => (dataUrl.startsWith('data:image/png') ? pdf.embedPng(dataBytes(dataUrl)) : pdf.embedJpg(dataBytes(dataUrl)))
+const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255)
+const STD = { sans: StandardFonts.Helvetica, sansBold: StandardFonts.HelveticaBold, serif: StandardFonts.TimesRoman, serifBold: StandardFonts.TimesRomanBold, mono: StandardFonts.Courier }
+const latinOnly = (t) => String(t).replace(/[^\x20-\x7E\u00A0-\u00FF\u2018\u2019\u201C\u201D\u2013\u2014\u2022\u2026]/g, '?')
+
+async function buildFromTemplate(f, t) {
+  const pdf = await PDFDocument.create()
+  pdf.registerFontkit(fontkit)
+  pdf.setTitle(`${f.credType} — ${f.studentName}`)
+  pdf.setSubject(`ProofLedger certificate ${f.certId}`)
+  pdf.setProducer('ProofLedger')
+  pdf.setCreator('ProofLedger')
+  const { w: W, h: H } = t.page
+  const page = pdf.addPage([W, H])
+
+  if (t.background) page.drawImage(await embedImage(pdf, t.background), { x: 0, y: 0, width: W, height: H })
+  else page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(1, 1, 1) })
+  for (const im of t.images || []) page.drawImage(await embedImage(pdf, im.src), { x: im.x, y: H - im.y - im.h, width: im.w, height: im.h })
+
+  const fonts = {}
+  const fontOf = async (name) => {
+    if (name === 'custom' && t.customFont) fonts.custom ??= await pdf.embedFont(dataBytes(t.customFont.src), { subset: true })
+    else fonts[name] ??= await pdf.embedFont(STD[name] || STD.sans)
+    return name === 'custom' && t.customFont ? fonts.custom : fonts[name]
+  }
+  const prep = (font, text) => (font === fonts.custom ? String(text) : latinOnly(text))
+  const place = (font, text, size, box) => {
+    const tw = font.widthOfTextAtSize(text, size)
+    return box.align === 'center' ? box.x + (box.w - tw) / 2 : box.align === 'right' ? box.x + box.w - tw : box.x
+  }
+
+  for (const def of FIELD_DEFS) {
+    const box = t.fields[def.key]
+    if (!box || (!box.visible && !def.required)) continue
+    const font = await fontOf(box.font)
+    const color = hex(box.color || '#000000')
+    const value = fieldText(def.key, f)
+    if (def.multi) {
+      // wrap every sentence into the box; stop at the box's height
+      const lineH = box.size * 1.4
+      let y = box.y
+      for (const sentence of value) {
+        const words = prep(font, sentence).split(' ')
+        let line = ''
+        const lines = []
+        for (const w of words) {
+          const next = line ? `${line} ${w}` : w
+          if (font.widthOfTextAtSize(next, box.size) > box.w && line) (lines.push(line), (line = w))
+          else line = next
+        }
+        if (line) lines.push(line)
+        for (const l of lines) {
+          if (box.h && y + box.size > box.y + box.h) break
+          page.drawText(l, { x: place(font, l, box.size, box), y: H - y - box.size, size: box.size, font, color })
+          y += lineH
+        }
+      }
+      continue
+    }
+    const text = prep(font, value)
+    if (!text) continue
+    // one line: shrink to fit the box instead of overflowing it
+    const size = Math.min(box.size, (box.size * box.w) / Math.max(1, font.widthOfTextAtSize(text, box.size)))
+    page.drawText(text, { x: place(font, text, size, box), y: H - box.y - size, size, font, color })
+  }
+
+  // the QR code is mandatory, with a white backing so it scans on any artwork
+  const q = t.qr
+  const qr = await pdf.embedPng(await QRCode.toDataURL(verifyUrl(f.certId), { margin: 4, width: 700, errorCorrectionLevel: 'M', color: { dark: '#0B1F2A', light: '#FFFFFF' } }))
+  page.drawRectangle({ x: q.x, y: H - q.y - q.size, width: q.size, height: q.size, color: rgb(1, 1, 1) })
+  page.drawImage(qr, { x: q.x, y: H - q.y - q.size, width: q.size, height: q.size })
   return pdf.save()
 }
 
