@@ -14,11 +14,11 @@ without a login, without a phone call, and without trusting any single website.
 [![Tests](https://img.shields.io/badge/contract%20tests-20%20passing-5ce199?style=flat-square)](test)
 [![Frontend](https://img.shields.io/badge/React%20%2B%20Vite-static%2C%20no%20backend-ffd84d?style=flat-square)](web)
 
-**[Live app](https://proofledger-kappa.vercel.app)** · **[Intro video](media/proofledger-intro.mp4)** · **[Contract on Quaiscan](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)** · **[How it works](#how-it-works)** · **[Quick start](#quick-start)**
+**[Live app](https://proofledger-kappa.vercel.app)** · **[1-minute demo](https://proofledger-kappa.vercel.app/demo.mp4)** · **[Intro video](media/proofledger-intro.mp4)** · **[Contract on Quaiscan](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)** · **[How it works](#how-it-works)** · **[Quick start](#quick-start)**
 
 <a href="media/proofledger-intro.mp4"><img src="docs/assets/intro-thumb.jpg" width="720" alt="ProofLedger 30-second intro video"></a>
 
-<sub>Watch the 30-second intro (with sound): <a href="media/proofledger-intro.mp4">media/proofledger-intro.mp4</a></sub>
+<sub>Watch the 30-second intro (with sound): <a href="media/proofledger-intro.mp4">media/proofledger-intro.mp4</a> · Narrated 1-minute demo: <a href="https://proofledger-kappa.vercel.app/demo.mp4">proofledger-kappa.vercel.app/demo.mp4</a></sub>
 
 </div>
 
@@ -106,23 +106,53 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 
 ## <img src="docs/assets/icon-how.svg" width="22" align="center" alt=""> How it works
 
+```mermaid
+flowchart TD
+    subgraph ISSUER["Issuer (institution)"]
+        A["Enter details, or upload<br/>CSV / Excel / JSON"] --> B{"Every row valid?"}
+        B -- "No" --> B2["Flag the row<br/>(never sent to the chain)"]
+        B -- "Yes" --> C["Build each PDF + QR code<br/>(built-in layout or own design)"]
+        C --> D["Fingerprint = keccak256(PDF bytes)<br/>+ salted fields kit for the holder"]
+        D --> E["Sign in Pelagus or with a wallet ID file<br/>one signature per batch"]
+    end
+
+    subgraph CHAIN["Quai blockchain: ProofLedger contract"]
+        F{"Approved, active issuer?<br/>Signer = sender?"}
+        F -- "No" --> F2["Transaction rejected"]
+        F -- "Yes" --> G[("Store the fingerprint,<br/>or one Merkle root for the class")]
+        G --> H["Public events on Quaiscan:<br/>issued · revoked · approvals"]
+        R["Issuer revokes with a reason"] --> G
+    end
+
+    subgraph HOLDER["Holder (student)"]
+        I["Receives PDF, kit,<br/>verify link and email"] --> J["Shares the PDF, the link,<br/>or a selective proof"]
+    end
+
+    subgraph VERIFIER["Verifier (recruiter): free, no login"]
+        K["Drops the PDF, scans the QR,<br/>or opens a link or proof"] --> L["Recompute the fingerprint<br/>and look it up on-chain"]
+        L --> M{"Found on the ledger?"}
+        M -- "No" --> N["NOT FOUND<br/>forged or edited"]
+        M -- "Yes" --> O{"Revoked by the issuer?"}
+        O -- "Yes" --> P["REVOKED<br/>date and reason shown"]
+        O -- "No" --> V["VALID<br/>issuer status, signature check,<br/>receipt and Quaiscan link shown"]
+    end
+
+    E --> F
+    G -. "certificate issued" .-> I
+    J --> K
+    L -. "reads" .-> G
+
+    classDef ok fill:#d7f5ea,stroke:#0b7a55,color:#0b3d2b
+    classDef bad fill:#fde0e4,stroke:#c93447,color:#5c1420
+    classDef warn fill:#fdefc9,stroke:#9a6708,color:#4a3204
+    classDef store fill:#e3e9ff,stroke:#2457c5,color:#122a63
+    class V ok
+    class N,F2,B2 bad
+    class P warn
+    class G store
 ```
- ISSUER                         QUAI BLOCKCHAIN                        VERIFIER
- ──────                         ───────────────                        ────────
- Enter details or upload CSV
-   │
- Build PDF + QR  ─►  fingerprint = keccak256(PDF bytes)
-   │
- Sign in Pelagus ──────────────► Store fingerprint + issuer + time
- (one signature per batch)       (or one Merkle root per class)
-   │                             public · permanent · auditable
- PDF + kit to the holder ─► HOLDER shares the PDF, a link or a proof ─► drops it on the Verify page
-                                          ▲                                   │
-                                          └─── fingerprint + signature + ─────┘
-                                               status checked on-chain
-                                                        │
-                                            VALID · NOT FOUND · REVOKED
-```
+
+<sub>The issuer signs once per batch; the contract accepts only approved issuers whose signature matches the sender; anyone can verify for free, with no login.</sub>
 
 | Building block | Implementation |
 | --- | --- |
@@ -220,6 +250,7 @@ proofledger/
 ├── deployments/                  Public deployment records
 ├── samples/                      Demo CSVs (graduation_10.csv, batch_with_error.csv, …) and excel/ (5 graduating classes)
 ├── media/                        30-second product intro video
+├── web/public/demo.mp4          Narrated 1-minute product demo (served at /demo.mp4)
 └── web/src/
     ├── chain.js                  All blockchain access: reads, signing, Merkle verification, listings
     ├── credentials.js            The nine credential types: fields, validation, wording
