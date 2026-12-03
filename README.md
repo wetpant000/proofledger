@@ -76,7 +76,7 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 
 ### <img src="docs/assets/icon-holder.svg" width="22" align="center" alt=""> Holders (students and employees)
 - **Wallet ID:** a public address created in the browser, like an Aadhaar number for credentials, with a printable **ID card PDF** and an **encrypted backup**
-- **Student wallet:** every credential issued to an address, with verify links and Quaiscan links
+- **Student wallet:** every credential issued to an address, with verify links and Quaiscan links, and a shareable wallet link (`#/wallet?addr=…`); it never assumes the connected issuer is the student
 - **Selective disclosure:** prove “passed” or “won first place” **without revealing marks or anything else**; share a proof link or file
 - **Add to LinkedIn** in one click
 - **Use a wallet ID as the acting wallet:** unlock its backup file with its password (in memory only) to sign as that wallet without Pelagus; **Switch wallet** at any time; the sidebar shows the balance and warns when there is no QUAI for fees

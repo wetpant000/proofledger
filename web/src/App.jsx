@@ -128,7 +128,7 @@ export default function App() {
           ) : page === 'issue' ? (
             <Issue wallet={wallet} />
           ) : page === 'wallet' ? (
-            <Wallet wallet={wallet} />
+            <Wallet wallet={wallet} initialAddr={params.get('addr')} />
           ) : page === 'id' ? (
             <WalletId />
           ) : page === 'share' ? (

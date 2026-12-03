@@ -3,21 +3,34 @@ import { reader, isAddress, explain, shortHex, did, explorerAddress, explorerTx,
 import { linkedinUrl } from '../receipt.js'
 import { verifyUrl } from '../certificate.js'
 
-export default function Wallet({ wallet }) {
-  const [addr, setAddr] = useState(wallet?.address || '')
+const LAST = 'pl-last-student'
+
+/** A student's credentials. Starts from the address in the link, else the last one looked up here,
+ *  never from the connected wallet automatically (that is usually the issuer's). */
+export default function Wallet({ wallet, initialAddr }) {
+  const [addr, setAddr] = useState(() => (isAddress(initialAddr || '') ? initialAddr : localStorage.getItem(LAST) || ''))
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState('')
   const [txs, setTxs] = useState({})
+  const [connectedIssuer, setConnectedIssuer] = useState(null)
 
   useEffect(() => {
-    if (wallet?.address) setAddr(wallet.address)
+    if (isAddress(initialAddr || '')) setAddr(initialAddr)
+  }, [initialAddr])
+
+  // is the connected wallet an institution? then it is not a student wallet
+  useEffect(() => {
+    setConnectedIssuer(null)
+    if (wallet?.address) reader.getIssuer(wallet.address).then((i) => setConnectedIssuer(Number(i.registeredAt) > 0 ? i.name : '')).catch(() => {})
   }, [wallet?.address])
 
   useEffect(() => {
     setList(null)
     setErr('')
     if (!isAddress(addr)) return
+    localStorage.setItem(LAST, addr)
+    history.replaceState(null, '', `#/wallet?addr=${addr}`) // a shareable link to this wallet
     ;(async () => {
       const rows = await certsOfStudentAll(addr)
       const names = {}
@@ -50,7 +63,21 @@ export default function Wallet({ wallet }) {
             {explorerAddress(addr) && <a className="btn small" href={explorerAddress(addr)} target="_blank" rel="noreferrer">This address on Quaiscan ↗</a>}
           </div>
         )}
-        {!isAddress(addr) && <p className="muted">No address yet? Create one on the <a href="#/id">Get wallet ID</a> page.</p>}
+        {isAddress(addr) && (
+          <div className="row">
+            <button className="small" onClick={() => { navigator.clipboard.writeText(location.href); setCopied('wallet'); setTimeout(() => setCopied(''), 1500) }}>
+              {copied === 'wallet' ? 'Copied ✓' : 'Copy wallet link'}
+            </button>
+            <button className="ghost small" onClick={() => { setAddr(''); localStorage.removeItem(LAST); history.replaceState(null, '', '#/wallet') }}>Clear</button>
+          </div>
+        )}
+        {!isAddress(addr) && <p className="muted">Enter a student’s wallet address. No address yet? Create one on the <a href="#/id">Get wallet ID</a> page.</p>}
+        {wallet?.address && connectedIssuer && (
+          <p className="note small-t">You are connected as an issuer ({connectedIssuer}). This page shows a student’s credentials, so enter the student’s address above.</p>
+        )}
+        {wallet?.address && connectedIssuer === '' && addr.toLowerCase() !== wallet.address.toLowerCase() && (
+          <div className="row"><button className="ghost small" onClick={() => setAddr(wallet.address)}>Use my connected wallet ({shortHex(wallet.address)})</button></div>
+        )}
       </div>
       {err && <p className="banner bad">{err}</p>}
       {list && !list.length && <p className="muted">No credentials for this address yet.</p>}
