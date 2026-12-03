@@ -1,66 +1,243 @@
-# ProofLedger
+<div align="center">
 
-Tamper-proof academic certificates on **Quai Network**. Institutions issue, anyone verifies in seconds, without contacting the issuer.
+# ◎ ProofLedger
 
-- **Hash** (keccak-256 of the final PDF) → integrity: one changed byte = Not found
-- **Signature** (issuer signs each batch, EIP-191) → authenticity, re-checked by every verifier
-- **Blockchain** (Quai Orchard) → permanence, public revocation status
-- **Issuer registry** → only admin-approved institutions can issue
-- **No personal data on-chain**: only hashes, addresses, a credential type and timestamps
+### Tamper-proof credentials. Verified anywhere, in seconds.
 
-## Layout
+Institutions issue certificates on a public blockchain. Students own them. Anyone verifies them instantly,
+without a login, without a phone call, and without trusting any single website.
+
+[![Network](https://img.shields.io/badge/network-Quai%20Orchard-2b2a27?style=flat-square)](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.20-4f6bff?style=flat-square)](contracts/ProofLedger.sol)
+[![Tests](https://img.shields.io/badge/contract%20tests-20%20passing-5ce199?style=flat-square)](test)
+[![Frontend](https://img.shields.io/badge/React%20%2B%20Vite-static%2C%20no%20backend-ffd84d?style=flat-square)](web)
+
+**[Live app](https://proofledger-kappa.vercel.app)** · **[Contract on Quaiscan](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)** · **[How it works](#how-it-works)** · **[Quick start](#quick-start)**
+
+</div>
+
+---
+
+## The problem
+
+A forged certificate takes minutes to make and weeks to catch. Degrees, marksheets, experience letters and
+licences are edited or invented outright, and checking one still means emailing the issuer and waiting.
+When a certificate is revoked, the paper copy still looks valid.
+
+## The solution
+
+ProofLedger puts a **cryptographic fingerprint** of every certificate on the Quai blockchain, signed by an
+**approved institution**. Verifying a certificate is a two-second, free, independent check:
+
+| Verdict | Meaning |
+| --- | --- |
+| ✅ **VALID** | The file is exactly what an approved issuer signed, and it has not been revoked |
+| ❌ **NOT FOUND** | The file is forged or has been edited (one changed character changes the fingerprint) |
+| ⚠️ **REVOKED** | The issuer cancelled it; the date, reason and revocation transaction are shown |
+
+> **Hash for integrity, signature for authenticity, blockchain for permanence.**
+
+---
+
+## Features
+
+### Issuing (institutions)
+- **Approved issuers only.** A registry admin (an accreditation body) approves or suspends institutions on-chain
+- **Nine credential types**, each with its own form, validation and certificate wording: Degree, Marksheet, Internship, Experience letter, Event certificate, Volunteering, Course / training, Hackathon, Professional licence
+- **Single issue** from a type-specific form
+- **Bulk issue** from **CSV, Excel (.xlsx), JSON, or rows pasted from Google Sheets / Excel**, with per-type templates, flexible column names and row-by-row validation (bad rows never reach the chain)
+- **Merkle-root batches:** a whole class is anchored under one signed root, **about 27× cheaper per certificate** than storing each one
+- **Every recipient gets their own certificate:** PDF, credential kit, verify link, email draft and transaction link, plus a ZIP of the whole batch with a manifest
+- **Revocation with a reason**, for stored and Merkle certificates alike; nothing is ever deleted
+- **Safe signing:** dry-run before sending, our own gas estimate, and a check that Pelagus still has the right account selected
+
+### Certificates
+- Professionally laid-out **PDF** generated in the browser, with wording that matches the credential type
+- A large **QR code** with a proper quiet zone, readable from photos and screenshots
+- The **certificate ID commits to every field**, enabling selective disclosure
+
+### Holders (students and employees)
+- **Wallet ID:** a public address created in the browser, like an Aadhaar number for credentials, with a printable **ID card PDF** and an **encrypted backup**
+- **Student wallet:** every credential issued to an address, with verify links and Quaiscan links
+- **Selective disclosure:** prove “passed” or “won first place” **without revealing marks or anything else**; share a proof link or file
+- **Add to LinkedIn** in one click
+
+### Verifying (anyone, free)
+- Drop the **original PDF** for a full fingerprint check (the file never leaves the device)
+- **Scan the QR** with the camera, or upload a photo or screenshot of it
+- Paste a **certificate ID, verify link or selective-proof link**
+- Every check shown: issuer approval, **signature recovery**, fingerprint match, **Merkle inclusion proof**, revocation status, issue and revocation transactions
+- **Verification receipt PDF** a recruiter can file
+- Available in **English, हिंदी and ಕನ್ನಡ**
+
+### Transparency
+- **Live ledger:** totals, certificates by type and by issuer, and an activity feed of every approval, issuance, batch and revocation, refreshed every 20 seconds
+- **Public issuer profiles:** approval date and transaction, certificates by type, latest certificates
+- **Quaiscan links everywhere:** every address and every transaction is one click from the public explorer
+
+### Privacy and security
+- **No personal data on-chain:** only fingerprints, addresses, a credential type and timestamps
+- **Non-custodial:** signing keys stay in the institution's wallet; credential kits stay with the holder
+- Signatures are **bound to the chain and contract**, so they cannot be replayed elsewhere
+- Verification works **without ProofLedger's servers**: the contract is public, so anyone can check independently
+
+---
+
+## How it works
 
 ```
-contracts/ProofLedger.sol      registry · batch issue (1–50 per tx) · revoke with reason · reads
-test/ProofLedger.test.js       10 tests (forgery, tamper, impersonation, bad signature, revoke rules, batch)
-scripts/deploy-local.js        local Hardhat chain + demo roles → web/src/deployment.json
-scripts/deploy-orchard.js      Orchard Cyprus-1 deploy (dry run by default) → web/src/deployment.json
-web/                           React + Vite app: Verify · Issue (single + CSV) · Student wallet · Admin
-samples/                       CSVs for the bulk-issuance demo (local demo addresses)
+ ISSUER                         QUAI BLOCKCHAIN                        VERIFIER
+ ──────                         ───────────────                        ────────
+ Enter details or upload CSV
+   │
+ Build PDF + QR  ─►  fingerprint = keccak256(PDF bytes)
+   │
+ Sign in Pelagus ──────────────► Store fingerprint + issuer + time
+ (one signature per batch)       (or one Merkle root per class)
+   │                             public · permanent · auditable
+ PDF + kit to the holder ─► HOLDER shares the PDF, a link or a proof ─► drops it on the Verify page
+                                          ▲                                   │
+                                          └─── fingerprint + signature + ─────┘
+                                               status checked on-chain
+                                                        │
+                                          ✅ VALID · ❌ NOT FOUND · ⚠️ REVOKED
 ```
 
-## Run locally (no wallet needed)
+| Building block | Implementation |
+| --- | --- |
+| **Integrity** | Keccak-256 of the exact PDF bytes; any edit produces a different fingerprint |
+| **Authenticity** | The issuer signs the batch (EIP-191); the contract requires `signer == sender`; verifiers recover the signer again from on-chain data |
+| **Authorization** | `Ownable` admin approves issuers; only active issuers can issue; only the original issuer can revoke |
+| **Scale** | Merkle-root batches: the contract rebuilds the root itself and emits one event per certificate |
+| **Privacy** | Salted field commitments: `certId = keccak256(fieldsRoot, nonce)`; holders reveal single fields with Merkle proofs |
+
+### Measured cost (gas per certificate)
+
+| Method | Gas per certificate |
+| --- | --- |
+| Stored batch of 50 | 237,870 |
+| Merkle batch of 100 | 10,392 |
+| **Merkle batch of 500** | **8,933** |
+
+<sub>Measured with the contract's test suite on a local Hardhat chain. Fees depend on the network's gas price at the time.</sub>
+
+---
+
+## Roles
+
+| Role | Can | Cannot |
+| --- | --- | --- |
+| **Registry admin** | Approve, suspend and re-activate institutions | Issue or change certificates |
+| **Issuer** | Issue single or bulk certificates, revoke with a reason | Act for another institution |
+| **Holder** | View, download and share credentials, share selectively | Edit any certificate |
+| **Verifier** | Verify, download a receipt | See fields the holder did not reveal |
+| **ProofLedger** | Run the website | Issue, edit or delete anything; hold anyone's keys |
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Blockchain | Quai Network, Orchard testnet (Cyprus-1 zone) |
+| Smart contract | Solidity 0.8.20, OpenZeppelin 5.0.2 (`Ownable`, `ECDSA`, `MessageHashUtils`) |
+| Tooling | Hardhat, Mocha/Chai, `@quai/hardhat-deploy-metadata` |
+| Chain access | quais.js (Quai), ethers.js v6 (local chain and hashing) |
+| Wallet | Pelagus |
+| Frontend | React 18, Vite 6, plain CSS |
+| Documents | pdf-lib, qrcode, html5-qrcode, jsQR |
+| Data import | PapaParse, read-excel-file, JSZip |
+| Hosting | Vercel (static, no backend) |
+
+---
+
+## Quick start
+
+**Prerequisites:** Node.js 18+, and for Orchard the [Pelagus](https://pelaguswallet.io) wallet.
 
 ```bash
-npm install && npm --prefix web install   # once
-npm test                                  # contract tests
-npm run chain                             # terminal 1: local chain
-npm run deploy:local                      # terminal 2: deploy + demo roles
-npm run web                               # terminal 2: http://localhost:5173
+git clone https://github.com/wetpant000/proofledger.git && cd proofledger
+npm install && npm --prefix web install
+
+npm test                    # 20 contract tests
+npm run chain               # terminal 1: local blockchain
+npm run deploy:local        # terminal 2: deploy + demo accounts
+npm run web                 # http://localhost:5173
 ```
 
-In local mode the dropdown at the top switches between demo accounts: Admin, Anna University (issuer), and three students. These are Hardhat's public test keys, so never use them anywhere real. Restarting `npm run chain` wipes the chain, so re-run `deploy:local` after it.
+On the local chain, the **Acting as** menu switches between demo accounts (admin, an issuer, three students).
+They use Hardhat's public test keys: never use them anywhere real.
 
-## Deploy to Quai Orchard (Pelagus)
+### Deploy to Quai Orchard
 
-1. `cp .env.example .env` and put the private key of a **dedicated testnet** Cyprus-1 wallet in `CYPRUS1_PK` (export it from Pelagus). Never commit `.env`.
-2. `npm run deploy:orchard`: a dry run that checks the chain, zone and balance and sends nothing.
-3. `CONFIRM_DEPLOY=yes npm run deploy:orchard`: deploys, registers the deployer as `DEMO_ISSUER_NAME`, and writes `web/src/deployment.json`.
-4. `npm run web`, then **Connect Pelagus** (Orchard network, Cyprus-1 account). The deployer wallet is both admin and issuer. To issue from a different wallet, approve it on the Admin page.
+```bash
+cp .env.example .env        # CYPRUS1_PK = a testnet-only key that pays gas
+                            # ADMIN_ADDRESS = your Pelagus address (becomes admin + issuer)
+npm run deploy:orchard                       # dry run: checks chain, zone and balance
+CONFIRM_DEPLOY=yes npm run deploy:orchard    # deploy, approve issuer, hand over admin
+npm run web                                  # then Connect Pelagus (Orchard, Cyprus-1)
+```
 
-Verifiers need no wallet: reads go straight to the Orchard RPC.
-To make the QR codes open on phones, serve the app on a reachable URL and set `VITE_PUBLIC_URL` (for example `VITE_PUBLIC_URL=http://<laptop-ip>:5173 npm run web`) **before** issuing.
+Set `VITE_PUBLIC_URL` to the public site address before issuing, so certificate QR codes open on phones.
 
-## Demo script
+### Deployments
 
-1. **Issue** → single certificate for Ravi → Download PDF
-2. **Verify** → drop the PDF → **VALID** (issuer approved, signature ✓, fingerprint matches)
-3. Edit the PDF (any change) → drop it → **NOT FOUND**
-4. **Issue → Bulk from CSV** → `samples/batch_with_error.csv` → the bad row is flagged → issue the rest in **one transaction** → ZIP of PDFs
-5. **Issue → Issued & revoke** → revoke one with a reason → verify it → **REVOKED** with time and reason
-6. **Student wallet** → pick a student → their credentials and "Copy verify link"
-7. Scan a certificate's QR with the camera (or upload a screenshot of it)
+| Network | Contract | Notes |
+| --- | --- | --- |
+| Quai Orchard | [`0x004661d2ad60b13168FCf92807A2317558c29e35`](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35) | v2, current: Merkle batches |
+| Quai Orchard | [`0x0055B8bc85976fE10AD64598D7030B3FAE18eCf6`](https://orchard.quaiscan.io/address/0x0055B8bc85976fE10AD64598D7030B3FAE18eCf6) | v1, archived ([record](deployments/orchard-v1.json)) |
 
-The QR proves a certificate *exists*. Only uploading the original file proves *this file* is untouched. The verifier page says so.
+---
 
-## How a certificate is issued
+## Project structure
 
 ```
-certId = random 32 bytes (chosen first, printed in the QR)
-PDF    = render(details + QR(verify link with certId))
-docHash = keccak256(PDF bytes)
-digest_i = keccak256(abi.encode(certId, docHash, student, keccak256(credType)))
-batch    = keccak256(abi.encode(chainId, contract, [digest_1..n]))
-issuer signs batch (EIP-191) → issue([...], signature)   // contract checks signer == msg.sender
+proofledger/
+├── contracts/ProofLedger.sol     Issuer registry · stored batches · Merkle batches · revocation · reads
+├── test/                         20 tests: registry, forgery, tampering, signatures, revocation, Merkle proofs, gas
+├── scripts/                      deploy-local.js · deploy-orchard.js (dry run, resumable, admin hand-over)
+├── deployments/                  Public deployment records
+├── samples/                      Demo CSVs (graduation_10.csv, batch_with_error.csv, …)
+└── web/src/
+    ├── chain.js                  All blockchain access: reads, signing, Merkle verification, listings
+    ├── credentials.js            The nine credential types: fields, validation, wording
+    ├── certificate.js            Certificate PDF + QR
+    ├── disclosure.js, merkle.js  Selective disclosure and Merkle trees (same algorithm as the contract)
+    ├── importers.js, qr.js       CSV / Excel / JSON import · QR reading from photos
+    ├── receipt.js, idcard.js     Verification receipt · wallet ID card
+    ├── i18n.js                   English, Hindi, Kannada
+    └── pages/                    Verify · Issue · Student wallet · Share · Wallet ID · Live ledger · Issuer profile · Admin
 ```
-Verifiers rebuild every digest from on-chain data and recover the signer, so the check never depends on this website.
+
+---
+
+## Roadmap
+
+- [x] Issuer registry, signed batch issuance, revocation
+- [x] Bulk issuance from CSV, Excel, JSON and pasted rows
+- [x] Merkle-root batches
+- [x] Selective disclosure
+- [x] Live ledger, issuer profiles, receipts, LinkedIn, Hindi and Kannada
+- [ ] Multi-signature issuing (registrar + controller of exams)
+- [ ] One registry admin per country or sector
+- [ ] W3C Verifiable Credentials export
+- [ ] Email login for institution staff, and a paid verification API
+- [ ] Security audit and Quai mainnet
+
+## Known limitations
+
+- Any change to a PDF's bytes breaks its fingerprint, even a harmless re-save; verify the original file, or use a selective proof.
+- A QR code alone proves a certificate exists, not that a paper copy is unedited.
+- Holder addresses are visible on-chain, so credentials linked to one address can be listed.
+- Hindi and Kannada text is machine-assisted and should be reviewed by native speakers.
+- Orchard is a testnet; production use needs an audit and a mainnet deployment.
+
+---
+
+<div align="center">
+
+**Built by Team Fabb**: K Vijay Kumar · Bhamini · Smitha · Chandu
+
+*Trust that doesn’t need a phone call.*
+
+</div>
