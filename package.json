@@ -1,0 +1,26 @@
+{
+  "name": "proofledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tamper-proof academic certificates on Quai Network.",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test --network hardhat",
+    "chain": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy-local.js --network localhost",
+    "deploy:orchard": "hardhat run scripts/deploy-orchard.js --network cyprus1",
+    "web": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.30.0"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.2",
+    "@quai/hardhat-deploy-metadata": "^1.0.8",
+    "dotenv": "^16.6.1",
+    "quais": "^1.0.0-alpha.58"
+  }
+}
