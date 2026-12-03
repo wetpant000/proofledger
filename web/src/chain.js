@@ -77,9 +77,22 @@ export async function connectWallet(devIndex) {
 
 export const writer = (signer) => new L.Contract(dep.address, dep.abi, signer)
 
+/** Unlocks a wallet ID backup file (from "Get wallet ID") in memory, to act as that wallet without Pelagus. */
+export async function unlockWalletFile(json, password) {
+  const w = isLocal ? await ethers.Wallet.fromEncryptedJson(json, password) : await quais.Wallet.fromEncryptedJson(json, password)
+  const signer = w.connect(readProvider)
+  return { signer, address: signer.address, label: shortHex(signer.address), kind: 'file' }
+}
+
+/** Native balance of an address, as a number of QUAI (ETH on the local chain). */
+export async function balanceOf(address) {
+  const b = await readProvider.getBalance(address)
+  return Number(isLocal ? ethers.formatEther(b) : quais.formatQuai(b))
+}
+
 /** Before signing: make sure Pelagus still has the connected account selected and authorised for this site. */
 async function freshSigner(signer) {
-  if (isLocal) return signer
+  if (isLocal || signer.provider === readProvider) return signer // demo keys and unlocked wallet files sign directly
   const expected = await signer.getAddress()
   const provider = new quais.BrowserProvider(window.pelagus)
   const accounts = await provider.send('quai_requestAccounts', []) // re-asks for permission if it was lost
@@ -328,7 +341,8 @@ export function explain(e) {
   if (e?.code === 'ACTION_REJECTED' || /reject|denied|cancel|closed/i.test(all)) return 'You cancelled or closed the wallet popup.'
   if (/not been authori[sz]ed|unauthori[sz]ed/i.test(all))
     return 'Pelagus has not authorised this site for the selected account. Open Pelagus, select your issuer account, then click Connect Pelagus again.'
-  if (/insufficient funds/i.test(all)) return 'The issuer wallet does not have enough QUAI for the fee.'
+  if (/insufficient funds|base fee exceeds/i.test(all)) return 'This wallet does not have enough QUAI to pay the network fee. Send some QUAI to it from Pelagus, then try again.'
+  if (/invalid password|incorrect password/i.test(all)) return 'Wrong password for this wallet file.'
   if (/nonce/i.test(all)) return 'Wallet nonce out of sync: wait for pending transactions, or reset the account in Pelagus, then retry.'
   if (inner) return `Wallet error: ${inner}${e?.payload?.method ? ` (during ${e.payload.method})` : ''}`
   return e?.shortMessage || e?.reason || e?.message || String(e)

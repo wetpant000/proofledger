@@ -251,3 +251,6 @@ tr.badrow td { background: #ffd9d6; font-weight: 700; }
 .filebtn.small { padding: 6px 14px; font-size: 13px; box-shadow: var(--sh-sm); }
 input[type="color"] { padding: 2px; height: 40px; }
 @media (max-width: 1200px) { .designer { grid-template-columns: 1fr; } }
+
+.acting { display: flex; flex-direction: column; gap: 8px; }
+.acting .note { display: flex; flex-direction: column; gap: 6px; }

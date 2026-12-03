@@ -14,7 +14,11 @@ without a login, without a phone call, and without trusting any single website.
 [![Tests](https://img.shields.io/badge/contract%20tests-20%20passing-5ce199?style=flat-square)](test)
 [![Frontend](https://img.shields.io/badge/React%20%2B%20Vite-static%2C%20no%20backend-ffd84d?style=flat-square)](web)
 
-**[Live app](https://proofledger-kappa.vercel.app)** · **[Contract on Quaiscan](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)** · **[How it works](#how-it-works)** · **[Quick start](#quick-start)**
+**[Live app](https://proofledger-kappa.vercel.app)** · **[Intro video](media/proofledger-intro.mp4)** · **[Contract on Quaiscan](https://orchard.quaiscan.io/address/0x004661d2ad60b13168FCf92807A2317558c29e35)** · **[How it works](#how-it-works)** · **[Quick start](#quick-start)**
+
+<a href="media/proofledger-intro.mp4"><img src="docs/assets/intro-thumb.jpg" width="720" alt="ProofLedger 30-second intro video"></a>
+
+<sub>Watch the 30-second intro (with sound): <a href="media/proofledger-intro.mp4">media/proofledger-intro.mp4</a></sub>
 
 </div>
 
@@ -75,6 +79,7 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 - **Student wallet:** every credential issued to an address, with verify links and Quaiscan links
 - **Selective disclosure:** prove “passed” or “won first place” **without revealing marks or anything else**; share a proof link or file
 - **Add to LinkedIn** in one click
+- **Use a wallet ID as the acting wallet:** unlock its backup file with its password (in memory only) to sign as that wallet without Pelagus; **Switch wallet** at any time; the sidebar shows the balance and warns when there is no QUAI for fees
 
 ### <img src="docs/assets/icon-verify.svg" width="22" align="center" alt=""> Verifying (anyone, free)
 - Drop the **original PDF** for a full fingerprint check (the file never leaves the device)
@@ -213,7 +218,8 @@ proofledger/
 ├── test/                         20 tests: registry, forgery, tampering, signatures, revocation, Merkle proofs, gas
 ├── scripts/                      deploy-local.js · deploy-orchard.js (dry run, resumable, admin hand-over)
 ├── deployments/                  Public deployment records
-├── samples/                      Demo CSVs (graduation_10.csv, batch_with_error.csv, …)
+├── samples/                      Demo CSVs (graduation_10.csv, batch_with_error.csv, …) and excel/ (5 graduating classes)
+├── media/                        30-second product intro video
 └── web/src/
     ├── chain.js                  All blockchain access: reads, signing, Merkle verification, listings
     ├── credentials.js            The nine credential types: fields, validation, wording

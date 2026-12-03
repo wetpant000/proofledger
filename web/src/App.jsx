@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cfg, deployed, isLocal, connectWallet, explain, shortHex, explorerAddress } from './chain.js'
+import { cfg, deployed, isLocal, connectWallet, unlockWalletFile, balanceOf, explain, shortHex, explorerAddress } from './chain.js'
 import { IconVerify, IconIssue, IconWallet, IconAdmin, IconKey, IconLink, IconHash } from './icons.jsx'
 import Verify from './pages/Verify.jsx'
 import Issue from './pages/Issue.jsx'
@@ -55,7 +55,7 @@ export default function App() {
 
   // Pelagus: follow account switches, so the page never signs as an account Pelagus no longer has selected
   const connected = useRef(false)
-  connected.current = !!wallet
+  connected.current = !!wallet && wallet.kind !== 'file' // a Pelagus switch must not replace an unlocked wallet file
   useEffect(() => {
     if (isLocal || !window.pelagus?.on) return
     const onAccounts = (accs) => {
@@ -92,12 +92,7 @@ export default function App() {
               ))}
             </select>
           )}
-          {deployed && !isLocal &&
-            (wallet ? (
-              <p className="mono acct">{shortHex(wallet.address)}</p>
-            ) : (
-              <button className="btn yellow" onClick={() => connect()}>Connect Pelagus</button>
-            ))}
+          {deployed && !isLocal && (wallet ? <ActingAs wallet={wallet} onLock={() => setWallet(null)} /> : <ChooseWallet onPelagus={() => connect()} onFile={setWallet} onError={setErr} />)}
           {!deployed && <p className="muted">Not deployed</p>}
         </div>
       </aside>
@@ -148,6 +143,71 @@ export default function App() {
           <footer className="foot mono">ONLY FINGERPRINTS (HASHES) ARE STORED ON-CHAIN · NO PERSONAL DATA</footer>
         </main>
       </div>
+    </div>
+  )
+}
+
+/** Who is signing: address, kind, balance, and a warning when there is no QUAI for fees. */
+function ActingAs({ wallet, onLock }) {
+  const [bal, setBal] = useState(null)
+  useEffect(() => {
+    let alive = true
+    const load = () => balanceOf(wallet.address).then((b) => alive && setBal(b)).catch(() => {})
+    load()
+    const id = setInterval(load, 15000)
+    return () => { alive = false; clearInterval(id) }
+  }, [wallet.address])
+  return (
+    <div className="acting">
+      <p className="mono acct">{shortHex(wallet.address)}</p>
+      <p className="muted small-t">{wallet.kind === 'file' ? 'Wallet ID file · unlocked in this tab' : 'Pelagus'} · {bal == null ? '…' : `${bal.toFixed(4)} QUAI`}</p>
+      {bal === 0 && (
+        <div className="note small-t">
+          No QUAI for fees. Send a little from Pelagus to this address.
+          <button className="small" onClick={() => navigator.clipboard.writeText(wallet.address)}>Copy address</button>
+        </div>
+      )}
+      <button className="ghost small" onClick={onLock}>{wallet.kind === 'file' ? 'Switch wallet (forget this key)' : 'Switch wallet'}</button>
+    </div>
+  )
+}
+
+/** Connect Pelagus, or unlock a wallet ID backup file with its password. */
+function ChooseWallet({ onPelagus, onFile, onError }) {
+  const [file, setFile] = useState(null)
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const unlock = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    onError('')
+    try {
+      onFile(await unlockWalletFile(await file.text(), pw))
+      setPw('')
+    } catch (err) {
+      onError(/password/i.test(err?.message || '') ? 'Wrong password for this wallet file.' : `Could not open the wallet file: ${explain(err)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="acting">
+      <button className="btn yellow" onClick={onPelagus}>Connect Pelagus</button>
+      {!file ? (
+        <label className="btn small ghost">
+          <input type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files[0] && setFile(e.target.files[0])} />
+          Use wallet ID file
+        </label>
+      ) : (
+        <form className="acting" onSubmit={unlock}>
+          <p className="muted small-t">{file.name}</p>
+          <input type="password" placeholder="Backup password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+          <div className="row">
+            <button className="small" disabled={busy || !pw}>{busy ? 'Unlocking…' : 'Unlock'}</button>
+            <button type="button" className="ghost small" onClick={() => setFile(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
     </div>
   )
 }
