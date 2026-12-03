@@ -1,6 +1,8 @@
 <div align="center">
 
-# ◎ ProofLedger
+<img src="docs/assets/logo.svg" width="72" alt="ProofLedger logo">
+
+# ProofLedger
 
 ### Tamper-proof credentials. Verified anywhere, in seconds.
 
@@ -31,9 +33,9 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 
 | Verdict | Meaning |
 | --- | --- |
-| ✅ **VALID** | The file is exactly what an approved issuer signed, and it has not been revoked |
-| ❌ **NOT FOUND** | The file is forged or has been edited (one changed character changes the fingerprint) |
-| ⚠️ **REVOKED** | The issuer cancelled it; the date, reason and revocation transaction are shown |
+| ![VALID](https://img.shields.io/badge/-VALID-5ce199?style=flat-square) | The file is exactly what an approved issuer signed, and it has not been revoked |
+| ![NOT FOUND](https://img.shields.io/badge/-NOT%20FOUND-ff6b6b?style=flat-square) | The file is forged or has been edited (one changed character changes the fingerprint) |
+| ![REVOKED](https://img.shields.io/badge/-REVOKED-ffa94d?style=flat-square) | The issuer cancelled it; the date, reason and revocation transaction are shown |
 
 > **Hash for integrity, signature for authenticity, blockchain for permanence.**
 
@@ -41,7 +43,7 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 
 ## Features
 
-### Issuing (institutions)
+### <img src="docs/assets/icon-issue.svg" width="22" align="center" alt=""> Issuing (institutions)
 - **Approved issuers only.** A registry admin (an accreditation body) approves or suspends institutions on-chain
 - **Nine credential types**, each with its own form, validation and certificate wording: Degree, Marksheet, Internship, Experience letter, Event certificate, Volunteering, Course / training, Hackathon, Professional licence
 - **Single issue** from a type-specific form
@@ -51,18 +53,18 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 - **Revocation with a reason**, for stored and Merkle certificates alike; nothing is ever deleted
 - **Safe signing:** dry-run before sending, our own gas estimate, and a check that Pelagus still has the right account selected
 
-### Certificates
+### <img src="docs/assets/icon-certificate.svg" width="22" align="center" alt=""> Certificates
 - Professionally laid-out **PDF** generated in the browser, with wording that matches the credential type
 - A large **QR code** with a proper quiet zone, readable from photos and screenshots
 - The **certificate ID commits to every field**, enabling selective disclosure
 
-### Holders (students and employees)
+### <img src="docs/assets/icon-holder.svg" width="22" align="center" alt=""> Holders (students and employees)
 - **Wallet ID:** a public address created in the browser, like an Aadhaar number for credentials, with a printable **ID card PDF** and an **encrypted backup**
 - **Student wallet:** every credential issued to an address, with verify links and Quaiscan links
 - **Selective disclosure:** prove “passed” or “won first place” **without revealing marks or anything else**; share a proof link or file
 - **Add to LinkedIn** in one click
 
-### Verifying (anyone, free)
+### <img src="docs/assets/icon-verify.svg" width="22" align="center" alt=""> Verifying (anyone, free)
 - Drop the **original PDF** for a full fingerprint check (the file never leaves the device)
 - **Scan the QR** with the camera, or upload a photo or screenshot of it
 - Paste a **certificate ID, verify link or selective-proof link**
@@ -70,12 +72,12 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 - **Verification receipt PDF** a recruiter can file
 - Available in **English, हिंदी and ಕನ್ನಡ**
 
-### Transparency
+### <img src="docs/assets/icon-ledger.svg" width="22" align="center" alt=""> Transparency
 - **Live ledger:** totals, certificates by type and by issuer, and an activity feed of every approval, issuance, batch and revocation, refreshed every 20 seconds
 - **Public issuer profiles:** approval date and transaction, certificates by type, latest certificates
 - **Quaiscan links everywhere:** every address and every transaction is one click from the public explorer
 
-### Privacy and security
+### <img src="docs/assets/icon-privacy.svg" width="22" align="center" alt=""> Privacy and security
 - **No personal data on-chain:** only fingerprints, addresses, a credential type and timestamps
 - **Non-custodial:** signing keys stay in the institution's wallet; credential kits stay with the holder
 - Signatures are **bound to the chain and contract**, so they cannot be replayed elsewhere
@@ -83,7 +85,9 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 
 ---
 
-## How it works
+<a name="how-it-works"></a>
+
+## <img src="docs/assets/icon-how.svg" width="22" align="center" alt=""> How it works
 
 ```
  ISSUER                         QUAI BLOCKCHAIN                        VERIFIER
@@ -100,7 +104,7 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
                                           └─── fingerprint + signature + ─────┘
                                                status checked on-chain
                                                         │
-                                          ✅ VALID · ❌ NOT FOUND · ⚠️ REVOKED
+                                            VALID · NOT FOUND · REVOKED
 ```
 
 | Building block | Implementation |
@@ -235,8 +239,6 @@ proofledger/
 ---
 
 <div align="center">
-
-**Built by Team Fabb**: K Vijay Kumar · Bhamini · Smitha · Chandu
 
 *Trust that doesn’t need a phone call.*
 
