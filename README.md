@@ -57,6 +57,18 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 - Professionally laid-out **PDF** generated in the browser, with wording that matches the credential type
 - A large **QR code** with a proper quiet zone, readable from photos and screenshots
 - The **certificate ID commits to every field**, enabling selective disclosure
+- **Your own design or ours:** issue on the built-in ProofLedger layout (no template needed), or on the institution's own certificate artwork
+
+### <img src="docs/assets/icon-issue.svg" width="22" align="center" alt=""> Certificate designer (institutions)
+- **Upload your artwork:** your existing certificate designed in Canva, Photoshop or Word, exported as PNG or JPG with empty spaces; landscape or portrait is detected automatically
+- **Add a logo, signature and seal**, and your own **font** (TTF or OTF)
+- **Drag every field into place** on a live preview: institution name, title, recipient name, ID number, details, certificate ID, holder address and QR code
+- **Style each field:** font, size, colour, alignment, box width; hide fields you don't need
+- **Test PDF** with sample data for any credential type, before issuing anything
+- **One design for all types, or a different design per type** (for example Degree and Internship)
+- **Export and import design files** to share a design with colleagues or move it to another computer
+- **Guard rails:** the QR code and certificate ID cannot be removed, the QR keeps a scannable minimum size on a white backing, and long text shrinks to fit its box
+- **Built-in layout always available:** single and bulk issuing let the issuer choose their own design or the ProofLedger layout
 
 ### <img src="docs/assets/icon-holder.svg" width="22" align="center" alt=""> Holders (students and employees)
 - **Wallet ID:** a public address created in the browser, like an Aadhaar number for credentials, with a printable **ID card PDF** and an **encrypted backup**
@@ -149,7 +161,7 @@ ProofLedger puts a **cryptographic fingerprint** of every certificate on the Qua
 | Chain access | quais.js (Quai), ethers.js v6 (local chain and hashing) |
 | Wallet | Pelagus |
 | Frontend | React 18, Vite 6, plain CSS |
-| Documents | pdf-lib, qrcode, html5-qrcode, jsQR |
+| Documents | pdf-lib (+ fontkit for custom fonts), qrcode, html5-qrcode, jsQR |
 | Data import | PapaParse, read-excel-file, JSZip |
 | Hosting | Vercel (static, no backend) |
 
@@ -205,12 +217,13 @@ proofledger/
 └── web/src/
     ├── chain.js                  All blockchain access: reads, signing, Merkle verification, listings
     ├── credentials.js            The nine credential types: fields, validation, wording
-    ├── certificate.js            Certificate PDF + QR
+    ├── certificate.js            Certificate PDF + QR (built-in layout or an institution's design)
+    ├── templates.js              Certificate designs: fields, layout, storage in the browser
     ├── disclosure.js, merkle.js  Selective disclosure and Merkle trees (same algorithm as the contract)
     ├── importers.js, qr.js       CSV / Excel / JSON import · QR reading from photos
     ├── receipt.js, idcard.js     Verification receipt · wallet ID card
     ├── i18n.js                   English, Hindi, Kannada
-    └── pages/                    Verify · Issue · Student wallet · Share · Wallet ID · Live ledger · Issuer profile · Admin
+    └── pages/                    Verify · Issue · Certificate designer · Student wallet · Share · Wallet ID · Live ledger · Issuer profile · Admin
 ```
 
 ---
@@ -222,6 +235,7 @@ proofledger/
 - [x] Merkle-root batches
 - [x] Selective disclosure
 - [x] Live ledger, issuer profiles, receipts, LinkedIn, Hindi and Kannada
+- [x] Custom certificate designs (own artwork, logos, signatures, fonts)
 - [ ] Multi-signature issuing (registrar + controller of exams)
 - [ ] One registry admin per country or sector
 - [ ] W3C Verifiable Credentials export
@@ -234,6 +248,7 @@ proofledger/
 - A QR code alone proves a certificate exists, not that a paper copy is unedited.
 - Holder addresses are visible on-chain, so credentials linked to one address can be listed.
 - Hindi and Kannada text is machine-assisted and should be reviewed by native speakers.
+- Certificate designs are saved in the issuer's browser; use export and import to move them between computers. Hindi or Kannada names on a custom design need an uploaded font that covers those scripts, and complex letter joins may not render perfectly.
 - Orchard is a testnet; production use needs an audit and a mainnet deployment.
 
 ---
