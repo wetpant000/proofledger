@@ -72,7 +72,7 @@ export default function Admin({ wallet }) {
           <tbody>
             {issuers.map((i) => (
               <tr key={i.address}>
-                <td>{i.name}</td>
+                <td><a href={`#/issuer?addr=${i.address}`}>{i.name}</a></td>
                 <td className="mono">{explorerAddress(i.address) ? <a href={explorerAddress(i.address)} target="_blank" rel="noreferrer">{shortHex(i.address)} ↗</a> : shortHex(i.address)}</td>
                 <td>{new Date(Number(i.registeredAt) * 1000).toLocaleDateString()}</td>
                 <td>{i.active ? 'Active' : 'Suspended'}</td>

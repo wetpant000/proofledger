@@ -5,6 +5,7 @@
 import * as quais from 'quais'
 import * as ethers from 'ethers'
 import dep from './deployment.json'
+import { rootOf, proofOf, foldProof } from './merkle.js'
 
 export const cfg = dep
 export const deployed = !!dep.address
@@ -111,6 +112,131 @@ export async function issueBatch(signer, items, onStage = () => {}) {
   return tx.hash
 }
 
+// ── Merkle-root batches ──
+export const leafOf = (c) => L.keccak256(certDigest(c))
+export const anchorHash = (root) => L.keccak256(coder.encode(['uint256', 'address', 'bytes32'], [BigInt(dep.chainId), dep.address, root]))
+const asArg = (i) => [i.certId, i.docHash, i.student, i.credType]
+
+/** Signs ONE Merkle root for the whole set and anchors it in one transaction. */
+export async function anchorBatchTx(signer, items, onStage = () => {}) {
+  signer = await freshSigner(signer)
+  const root = rootOf(items.map(leafOf))
+  onStage('Sign the Merkle root of the batch in your wallet…')
+  const signature = await signer.signMessage(L.getBytes(anchorHash(root)))
+  const args = [items.map(asArg), signature]
+  onStage('Checking with the contract…')
+  const from = await signer.getAddress()
+  await reader.anchorBatch.staticCall(...args, { from })
+  const gasLimit = ((await reader.anchorBatch.estimateGas(...args, { from })) * 13n) / 10n
+  onStage('Confirm the transaction in your wallet…')
+  const tx = await writer(signer).anchorBatch(...args, { gasLimit })
+  onStage('Waiting for the block…')
+  await tx.wait()
+  return tx.hash
+}
+
+const anchoredItem = (log) => ({
+  certId: log.args.certId,
+  docHash: log.args.docHash,
+  student: log.args.student,
+  credType: log.args.credType,
+  anchorId: Number(log.args.anchorId),
+  index: Number(log.args.index),
+  tx: log.transactionHash,
+  block: log.blockNumber,
+})
+const anchoredLogs = async (...args) =>
+  (await reader.queryFilter(reader.filters.CertificateAnchored(...args), fromBlock, 'latest')).map(anchoredItem)
+
+const receipts = new Map()
+/** All certificates of one Merkle batch, in tree order, read back from its transaction. */
+export async function batchMembers(txHash) {
+  if (!receipts.has(txHash)) receipts.set(txHash, readProvider.getTransactionReceipt(txHash))
+  const rc = await receipts.get(txHash)
+  return rc.logs
+    .filter((l) => sameAddr(l.address, dep.address))
+    .map((l) => {
+      try {
+        const p = iface.parseLog(l)
+        return p?.name === 'CertificateAnchored' ? anchoredItem({ args: p.args, transactionHash: txHash, blockNumber: rc.blockNumber }) : null
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.index - b.index)
+}
+
+async function verifyAnchoredItem(item) {
+  const [a, [revokedAt, revokeReason], members] = await Promise.all([reader.getAnchor(item.anchorId), reader.anchoredStatus(item.certId), batchMembers(item.tx)])
+  const issuer = await reader.getIssuer(a.issuer)
+  const leaves = members.map(leafOf)
+  const proof = proofOf(leaves, item.index)
+  let recovered = null
+  try {
+    recovered = L.verifyMessage(L.getBytes(anchorHash(a.root)), a.signature)
+  } catch {}
+  return {
+    status: Number(revokedAt) > 0 ? 'REVOKED' : 'VALID',
+    mode: 'merkle',
+    certId: item.certId,
+    docHash: item.docHash,
+    issuer: a.issuer,
+    issuerName: issuer.name,
+    issuerActive: issuer.active,
+    student: item.student,
+    credType: item.credType,
+    issuedAt: Number(a.anchoredAt),
+    revokedAt: Number(revokedAt),
+    revokeReason,
+    anchorId: item.anchorId,
+    batchSize: Number(a.count),
+    root: a.root,
+    proofLength: proof.length,
+    proofOk: rootOf(leaves) === a.root && foldProof(leafOf(item), proof) === a.root,
+    signatureOk: sameAddr(recovered, a.issuer),
+    issueTx: item.tx,
+    item,
+  }
+}
+
+export async function revokeAnchoredTx(signer, item, reason) {
+  signer = await freshSigner(signer)
+  const members = await batchMembers(item.tx)
+  const proof = proofOf(members.map(leafOf), item.index)
+  const args = [item.anchorId, asArg(item), proof, reason]
+  const from = await signer.getAddress()
+  await reader.revokeAnchored.staticCall(...args, { from })
+  const gasLimit = ((await reader.revokeAnchored.estimateGas(...args, { from })) * 13n) / 10n
+  const tx = await writer(signer).revokeAnchored(...args, { gasLimit })
+  await tx.wait()
+  return tx.hash
+}
+
+// ── listings that merge stored and Merkle-anchored certificates ──
+async function storedRow(id) {
+  const c = (await reader.getCertificate(id)).toObject()
+  return { id, mode: 'stored', credType: c.credType, student: c.student, issuer: c.issuer, issuedAt: Number(c.issuedAt), revokedAt: Number(c.revokedAt), revokeReason: c.revokeReason }
+}
+async function anchoredRow(item) {
+  const [a, [revokedAt, revokeReason]] = await Promise.all([reader.getAnchor(item.anchorId), reader.anchoredStatus(item.certId)])
+  return { id: item.certId, mode: 'merkle', credType: item.credType, student: item.student, issuer: a.issuer, issuedAt: Number(a.anchoredAt), revokedAt: Number(revokedAt), revokeReason, tx: item.tx, item }
+}
+const newestFirst = (rows) => rows.sort((a, b) => b.issuedAt - a.issuedAt)
+
+export async function certsOfIssuerAll(issuer) {
+  const stored = await Promise.all((await reader.certsOfIssuer(issuer)).map(storedRow))
+  const batches = await reader.queryFilter(reader.filters.BatchAnchored(null, issuer), fromBlock, 'latest')
+  const items = (await Promise.all(batches.map((b) => batchMembers(b.transactionHash)))).flat()
+  return newestFirst([...stored, ...(await Promise.all(items.map(anchoredRow)))])
+}
+
+export async function certsOfStudentAll(student) {
+  const stored = await Promise.all((await reader.certsOfStudent(student)).map(storedRow))
+  const anchored = await Promise.all((await anchoredLogs(null, null, student)).map(anchoredRow))
+  return newestFirst([...stored, ...anchored])
+}
+
 export async function revokeCert(signer, certId, reason) {
   signer = await freshSigner(signer)
   const c = writer(signer)
@@ -125,7 +251,10 @@ export async function revokeCert(signer, certId, reason) {
 /** Full verification of a certificate id: on-chain record, issuer registry and the batch signature. */
 export async function verifyById(certId) {
   const c = await reader.getCertificate(certId)
-  if (Number(c.issuedAt) === 0) return { status: 'NOT_FOUND', certId }
+  if (Number(c.issuedAt) === 0) {
+    const [anchored] = await anchoredLogs(certId)
+    return anchored ? verifyAnchoredItem(anchored) : { status: 'NOT_FOUND', certId }
+  }
   const issuer = await reader.getIssuer(c.issuer)
   const batch = await reader.getBatch(c.batchId)
   const members = await Promise.all(batch.certIds.map((id) => (id === certId ? c : reader.getCertificate(id))))
@@ -138,6 +267,7 @@ export async function verifyById(certId) {
   } catch {}
   return {
     status: Number(c.revokedAt) > 0 ? 'REVOKED' : 'VALID',
+    mode: 'stored',
     certId,
     docHash: c.docHash,
     issuer: c.issuer,
@@ -157,7 +287,11 @@ export async function verifyById(certId) {
 
 export async function verifyByHash(docHash) {
   const id = await reader.certIdByHash(docHash)
-  if (id === ZERO32) return { status: 'NOT_FOUND', docHash }
+  if (id === ZERO32) {
+    const [anchored] = await anchoredLogs(null, docHash)
+    if (!anchored) return { status: 'NOT_FOUND', docHash }
+    return { ...(await verifyAnchoredItem(anchored)), fileHash: docHash, fileMatches: true }
+  }
   const r = await verifyById(id)
   return { ...r, fileHash: docHash, fileMatches: r.docHash === docHash }
 }
@@ -180,6 +314,8 @@ export function explain(e) {
     AlreadyRevoked: 'This certificate is already revoked.',
     EmptyReason: 'Give a reason for revoking.',
     OwnableUnauthorizedAccount: 'Only the admin can do this.',
+    BadProof: 'The Merkle proof does not match this batch.',
+    UnknownAnchor: 'That Merkle batch does not exist.',
     AlreadyIssuer: 'That address is already registered as an issuer.',
     BadBatchSize: 'A batch must hold between 1 and 50 certificates.',
     ZeroValue: 'A required value is missing.',
@@ -196,4 +332,59 @@ export function explain(e) {
   if (/nonce/i.test(all)) return 'Wallet nonce out of sync: wait for pending transactions, or reset the account in Pelagus, then retry.'
   if (inner) return `Wallet error: ${inner}${e?.payload?.method ? ` (during ${e.payload.method})` : ''}`
   return e?.shortMessage || e?.reason || e?.message || String(e)
+}
+
+// ── whole-ledger activity (for the live ledger page and issuer profiles) ──
+const blockTimes = new Map()
+export async function blockTime(n) {
+  if (!blockTimes.has(n))
+    blockTimes.set(
+      n,
+      (isLocal ? readProvider.getBlock(n) : readProvider.getBlock(quais.Shard.Cyprus1, n)).then((b) =>
+        Number(b?.timestamp ?? b?.woHeader?.timestamp ?? b?.header?.timestamp ?? 0)
+      )
+    )
+  return blockTimes.get(n)
+}
+
+const EVENTS = ['IssuerRegistered', 'CertificateIssued', 'CertificateAnchored', 'BatchAnchored', 'CertificateRevoked', 'AnchoredCertificateRevoked']
+
+/** Every ProofLedger event since deployment, newest first, plus totals. */
+export async function ledgerActivity() {
+  const lists = await Promise.all(EVENTS.map((e) => reader.queryFilter(reader.filters[e](), fromBlock, 'latest')))
+  const by = Object.fromEntries(EVENTS.map((e, i) => [e, lists[i]]))
+  const issuerName = Object.fromEntries(by.IssuerRegistered.map((l) => [l.args.issuer, l.args.name]))
+  const anchorIssuer = Object.fromEntries(by.BatchAnchored.map((l) => [Number(l.args.anchorId), l.args.issuer]))
+  const storedTypes = Object.fromEntries(
+    await Promise.all(by.CertificateIssued.map(async (l) => [l.args.certId, (await reader.getCertificate(l.args.certId)).credType]))
+  )
+  const typeOf = { ...storedTypes, ...Object.fromEntries(by.CertificateAnchored.map((l) => [l.args.certId, l.args.credType])) }
+  const issuerOfCert = {
+    ...Object.fromEntries(by.CertificateIssued.map((l) => [l.args.certId, l.args.issuer])),
+    ...Object.fromEntries(by.CertificateAnchored.map((l) => [l.args.certId, anchorIssuer[Number(l.args.anchorId)]])),
+  }
+  const row = (kind, l, extra) => ({ kind, tx: l.transactionHash, block: l.blockNumber, logIndex: l.index ?? l.logIndex ?? 0, ...extra })
+  const events = [
+    ...by.IssuerRegistered.map((l) => row('issuer', l, { issuer: l.args.issuer, name: l.args.name })),
+    ...by.CertificateIssued.map((l) => row('issued', l, { certId: l.args.certId, issuer: l.args.issuer, student: l.args.student, credType: typeOf[l.args.certId] })),
+    ...by.BatchAnchored.map((l) => row('batch', l, { issuer: l.args.issuer, anchorId: Number(l.args.anchorId), count: Number(l.args.count), root: l.args.root })),
+    ...by.CertificateRevoked.map((l) => row('revoked', l, { certId: l.args.certId, issuer: l.args.issuer, reason: l.args.reason, credType: typeOf[l.args.certId] })),
+    ...by.AnchoredCertificateRevoked.map((l) => row('revoked', l, { certId: l.args.certId, issuer: issuerOfCert[l.args.certId], reason: l.args.reason, credType: typeOf[l.args.certId] })),
+  ].sort((a, b) => b.block - a.block || b.logIndex - a.logIndex)
+
+  const certs = Object.keys(typeOf)
+  const count = (pick) => certs.reduce((m, id) => ((m[pick(id)] = (m[pick(id)] || 0) + 1), m), {})
+  return {
+    events,
+    issuerName,
+    stats: {
+      certificates: certs.length,
+      revoked: by.CertificateRevoked.length + by.AnchoredCertificateRevoked.length,
+      issuers: by.IssuerRegistered.length,
+      merkleBatches: by.BatchAnchored.length,
+      merkleCertificates: by.CertificateAnchored.length,
+      byType: count((id) => typeOf[id]),
+      byIssuer: count((id) => issuerOfCert[id]),
+    },
+  }
 }

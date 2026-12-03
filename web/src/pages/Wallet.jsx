@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { reader, isAddress, explain, shortHex, did, explorerAddress, explorerTx, txIndex } from '../chain.js'
+import { reader, isAddress, explain, shortHex, did, explorerAddress, explorerTx, txIndex, certsOfStudentAll } from '../chain.js'
+import { linkedinUrl } from '../receipt.js'
 import { verifyUrl } from '../certificate.js'
 
 export default function Wallet({ wallet }) {
@@ -18,16 +19,10 @@ export default function Wallet({ wallet }) {
     setErr('')
     if (!isAddress(addr)) return
     ;(async () => {
-      const ids = await reader.certsOfStudent(addr)
+      const rows = await certsOfStudentAll(addr)
       const names = {}
-      const certs = await Promise.all(
-        ids.map(async (id) => {
-          const c = (await reader.getCertificate(id)).toObject()
-          names[c.issuer] ??= (await reader.getIssuer(c.issuer)).name
-          return { id, ...c, issuerName: names[c.issuer] }
-        })
-      )
-      setList(certs.reverse())
+      for (const c of rows) names[c.issuer] ??= (await reader.getIssuer(c.issuer)).name
+      setList(rows.map((c) => ({ ...c, issuerName: names[c.issuer] })))
       setTxs(await txIndex('CertificateIssued', null, null, addr))
     })().catch((e) => setErr(explain(e)))
   }, [addr])
@@ -42,7 +37,7 @@ export default function Wallet({ wallet }) {
     <div className="stack">
       <section className="hero">
         <h1>Student wallet</h1>
-        <p className="muted">Every credential issued to this identity. Share a verify link with any employer.</p>
+        <p className="muted">Every credential issued to this identity. Share a verify link with any employer, or <a href="#/share">share selectively</a> to reveal only some fields.</p>
       </section>
       <div className="card">
         <label className="lbl">
@@ -66,14 +61,15 @@ export default function Wallet({ wallet }) {
             <div key={c.id} className={`cred ${revoked ? 'rv' : 'ok'}`}>
               <span className="tag">{revoked ? 'REVOKED' : 'VALID'}</span>
               <h3>{c.credType}</h3>
-              <p>{c.issuerName}</p>
+              <p><a href={`#/issuer?addr=${c.issuer}`}>{c.issuerName}</a></p>
               <p className="muted">Issued {new Date(Number(c.issuedAt) * 1000).toLocaleDateString()}</p>
               {revoked && <p className="muted">Reason: {c.revokeReason}</p>}
               <p className="mono muted">{shortHex(c.id, 10)}</p>
               <div className="row">
                 <a className="btn ghost small" href={`#/verify?id=${c.id}`}>Open</a>
                 <button className="small" onClick={() => copy(c.id)}>{copied === c.id ? 'Copied ✓' : 'Copy verify link'}</button>
-                {txs[c.id] && explorerTx(txs[c.id]) && <a className="btn small" href={explorerTx(txs[c.id])} target="_blank" rel="noreferrer">Tx ↗</a>}
+                {(c.tx || txs[c.id]) && explorerTx(c.tx || txs[c.id]) && <a className="btn small" href={explorerTx(c.tx || txs[c.id])} target="_blank" rel="noreferrer">Tx ↗</a>}
+                {!revoked && <a className="btn small" href={linkedinUrl({ ...c, certId: c.id })} target="_blank" rel="noreferrer">LinkedIn ↗</a>}
               </div>
             </div>
           )

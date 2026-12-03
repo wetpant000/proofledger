@@ -1,35 +1,38 @@
 import { useEffect, useState } from 'react'
 import Papa from 'papaparse'
 import JSZip from 'jszip'
-import { reader, issueBatch, revokeCert, newCertId, hashBytes, isAddress, explain, shortHex, cfg, isLocal, explorerTx, explorerAddress, txIndex } from '../chain.js'
+import { reader, issueBatch, anchorBatchTx, revokeCert, revokeAnchoredTx, certsOfIssuerAll, hashBytes, isAddress, explain, shortHex, cfg, isLocal, explorerTx, explorerAddress, txIndex } from '../chain.js'
+import { makeKit } from '../disclosure.js'
 import { buildCertificatePdf, download, fileName, verifyUrl } from '../certificate.js'
 import { TYPES, TYPE_NAMES, COMMON, fieldsOf, blankFor, validate, keyOfColumn, normalise, templateRows, colOf } from '../credentials.js'
 import { readRecipients, readDelimited } from '../importers.js'
 
-const CHUNK = 20 // certificates per transaction (one signature + one confirmation each)
+const CHUNK = { stored: 20, merkle: 200 } // certificates per transaction (one signature + one confirmation each)
 const MAX_ROWS = 500
 
 const devStudents = isLocal ? cfg.devAccounts.slice(2) : []
 const commonOnly = (f) => Object.fromEntries(COMMON.map((c) => [c.k, f[c.k]]))
 const details = (f) => (TYPES[f.credType]?.fields || []).map((fd) => f[fd.k]).filter(Boolean).slice(0, 3).join(' · ')
 
-/** Builds each PDF, hashes it, then signs + registers the set in ONE transaction. */
-async function issueSet(wallet, issuerName, list, setStage, label = '') {
+/** Builds each PDF (its ID derived from the selective-disclosure kit), hashes it, then registers the set in ONE
+ *  transaction: either stored per certificate, or anchored as one Merkle root (mode 'merkle'). */
+async function issueSet(wallet, issuerName, list, setStage, label = '', mode = 'stored') {
   const made = []
   for (const [i, f] of list.entries()) {
     setStage(`${label}Building PDF ${i + 1} of ${list.length}…`)
-    const certId = newCertId()
+    const { certId, kit } = makeKit(f, issuerName)
     const full = { ...f, certId, issuerName }
     const bytes = await buildCertificatePdf(full)
-    made.push({ ...full, bytes, docHash: hashBytes(bytes) })
+    made.push({ ...full, bytes, docHash: hashBytes(bytes), kit })
   }
-  const tx = await issueBatch(
-    wallet.signer,
-    made.map((m) => ({ certId: m.certId, docHash: m.docHash, student: m.student, credType: m.credType })),
-    (s) => setStage(label + s)
-  )
+  const items = made.map((m) => ({ certId: m.certId, docHash: m.docHash, student: m.student, credType: m.credType }))
+  const send = mode === 'merkle' ? anchorBatchTx : issueBatch
+  const tx = await send(wallet.signer, items, (s) => setStage(label + s))
   return { tx, made }
 }
+
+const kitName = (m) => fileName(m).replace(/\.pdf$/, '_kit.json')
+const downloadKit = (m) => download(new TextEncoder().encode(JSON.stringify(m.kit, null, 2)), kitName(m), 'application/json')
 
 const mailto = (m, issuerName) =>
   `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(`Your ${TYPES[m.credType].title(m)} from ${issuerName}`)}&body=${encodeURIComponent(
@@ -156,6 +159,7 @@ function Single({ wallet, issuer, onDone }) {
         <div className="banner ok">
           <b>Issued.</b> Fingerprint {shortHex(done.cert.docHash)} is on the ledger.
           <button type="button" onClick={() => download(done.cert.bytes, fileName(done.cert))}>Download PDF</button>
+          <button type="button" onClick={() => downloadKit(done.cert)} title="Lets the holder reveal single fields (e.g. only the result) later">Credential kit</button>
           <CopyLink id={done.cert.certId} />
           {done.cert.email && <a className="btn small" href={mailto(done.cert, issuer.name)}>Email to recipient</a>}
           <TxLink hash={done.tx} />
@@ -167,6 +171,7 @@ function Single({ wallet, issuer, onDone }) {
 
 function Bulk({ wallet, issuer, onDone }) {
   const [type, setType] = useState('Degree')
+  const [mode, setMode] = useState('merkle')
   const [rows, setRows] = useState([])
   const [ignored, setIgnored] = useState([])
   const [paste, setPaste] = useState('')
@@ -219,13 +224,13 @@ function Bulk({ wallet, issuer, onDone }) {
     setErr('')
     const todo = rows.filter((r) => !r.errs.length && r.status !== 'issued')
     const chunks = []
-    for (let i = 0; i < todo.length; i += CHUNK) chunks.push(todo.slice(i, i + CHUNK))
+    for (let i = 0; i < todo.length; i += CHUNK[mode]) chunks.push(todo.slice(i, i + CHUNK[mode]))
     for (const [k, chunk] of chunks.entries()) {
       const lines = chunk.map((r) => r.line)
       update(lines, () => ({ status: 'issuing', error: '' }))
       try {
         const label = chunks.length > 1 ? `Batch ${k + 1} of ${chunks.length}: ` : ''
-        const { tx, made } = await issueSet(wallet, issuer.name, chunk.map((r) => r.f), setStage, label)
+        const { tx, made } = await issueSet(wallet, issuer.name, chunk.map((r) => r.f), setStage, label, mode)
         update(lines, (r) => ({ status: 'issued', tx, cert: made[lines.indexOf(r.line)] }))
         onDone()
       } catch (e) {
@@ -241,7 +246,10 @@ function Bulk({ wallet, issuer, onDone }) {
   const zipAll = async () => {
     const zip = new JSZip()
     const issued = rows.filter((r) => r.status === 'issued')
-    for (const r of issued) zip.file(fileName(r.cert), r.cert.bytes)
+    for (const r of issued) {
+      zip.file(fileName(r.cert), r.cert.bytes)
+      zip.file(`kits/${kitName(r.cert)}`, JSON.stringify(r.cert.kit, null, 2))
+    }
     zip.file(
       'manifest.csv',
       Papa.unparse(issued.map((r) => ({ name: r.cert.studentName, email: r.cert.email, wallet: r.cert.student, type: r.cert.credType, cert_id: r.cert.certId, verify_link: verifyUrl(r.cert.certId), file: fileName(r.cert) })))
@@ -252,13 +260,19 @@ function Bulk({ wallet, issuer, onDone }) {
   const valid = rows.filter((r) => !r.errs.length)
   const issued = rows.filter((r) => r.status === 'issued')
   const remaining = valid.length - issued.length
-  const txCount = Math.ceil(remaining / CHUNK)
+  const txCount = Math.ceil(remaining / CHUNK[mode])
 
   return (
     <div className="stack">
       <div className="card">
         <div className="grid2">
           <TypePicker value={type} onChange={setType} />
+          <L label="Record on-chain as">
+            <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={!!stage}>
+              <option value="merkle">One Merkle root per batch (about 27× cheaper)</option>
+              <option value="stored">Stored per certificate</option>
+            </select>
+          </L>
         </div>
         <p className="muted">
           Columns for <b>{type}</b>: {fieldsOf(type).map((fd) => `${colOf(fd.k)}${fd.req ? '*' : ''}`).join(', ')}. A{' '}
@@ -310,6 +324,7 @@ function Bulk({ wallet, issuer, onDone }) {
                     {r.status === 'issued' && (
                       <div className="row">
                         <button className="small" onClick={() => download(r.cert.bytes, fileName(r.cert))}>PDF</button>
+                        <button className="small" onClick={() => downloadKit(r.cert)}>Kit</button>
                         <CopyLink id={r.cert.certId} small />
                         {r.cert.email && <a className="btn small" href={mailto(r.cert, issuer.name)}>Email</a>}
                         <TxLink hash={r.tx} label="Tx ↗" />
@@ -333,7 +348,7 @@ function Bulk({ wallet, issuer, onDone }) {
             {issued.length > 0 && <button onClick={zipAll}>Download all {issued.length} PDFs (ZIP)</button>}
           </div>
           {txCount > 1 && remaining > 0 && !stage && (
-            <p className="muted">Each transaction carries up to {CHUNK} certificates and needs one signature and one confirmation in your wallet.</p>
+            <p className="muted">Each transaction carries up to {CHUNK[mode]} certificates and needs one signature and one confirmation in your wallet.</p>
           )}
         </div>
       )}
@@ -349,20 +364,23 @@ function Issued({ wallet, refresh }) {
 
   useEffect(() => {
     ;(async () => {
-      const ids = await reader.certsOfIssuer(wallet.address)
-      const certs = await Promise.all(ids.map(async (id) => ({ id, ...(await reader.getCertificate(id)).toObject() })))
-      setList(certs.reverse())
-      const [issued, revoked] = await Promise.all([txIndex('CertificateIssued', null, wallet.address), txIndex('CertificateRevoked', null, wallet.address)])
-      setTxs({ issued, revoked })
+      setList(await certsOfIssuerAll(wallet.address))
+      const [issued, revoked, revokedAnchored] = await Promise.all([
+        txIndex('CertificateIssued', null, wallet.address),
+        txIndex('CertificateRevoked', null, wallet.address),
+        txIndex('AnchoredCertificateRevoked'),
+      ])
+      setTxs({ issued, revoked: { ...revoked, ...revokedAnchored } })
     })().catch((e) => setErr(explain(e)))
   }, [wallet.address, refresh, n])
 
-  const revoke = async (id) => {
+  const revoke = async (c) => {
     const reason = window.prompt('Reason for revoking (shown to verifiers):', 'Academic misconduct')
     if (!reason) return
     setErr('')
     try {
-      await revokeCert(wallet.signer, id, reason)
+      if (c.mode === 'merkle') await revokeAnchoredTx(wallet.signer, c.item, reason)
+      else await revokeCert(wallet.signer, c.id, reason)
       setN((x) => x + 1)
     } catch (e) {
       setErr(explain(e))
@@ -382,15 +400,15 @@ function Issued({ wallet, refresh }) {
             {list.map((c) => (
               <tr key={c.id}>
                 <td className="mono"><a href={`#/verify?id=${c.id}`}>{shortHex(c.id)}</a></td>
-                <td>{c.credType}</td>
+                <td>{c.credType}<br /><span className="muted small-t">{c.mode === 'merkle' ? 'Merkle batch' : 'Stored'}</span></td>
                 <td className="mono"><Addr a={c.student} /></td>
                 <td>{new Date(Number(c.issuedAt) * 1000).toLocaleString()}</td>
                 <td>{Number(c.revokedAt) ? `Revoked: ${c.revokeReason}` : 'Valid'}</td>
                 <td>
-                  <TxLink hash={txs.issued[c.id]} label="Issue tx ↗" />
+                  <TxLink hash={c.tx || txs.issued[c.id]} label="Issue tx ↗" />
                   {txs.revoked[c.id] && <><br /><TxLink hash={txs.revoked[c.id]} label="Revoke tx ↗" /></>}
                 </td>
-                <td>{!Number(c.revokedAt) && <button className="ghost small" onClick={() => revoke(c.id)}>Revoke</button>}</td>
+                <td>{!Number(c.revokedAt) && <button className="ghost small" onClick={() => revoke(c)}>Revoke</button>}</td>
               </tr>
             ))}
           </tbody>

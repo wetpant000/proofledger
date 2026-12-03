@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { cfg, deployed, isLocal, connectWallet, explain, shortHex, explorerAddress } from './chain.js'
-import { IconVerify, IconIssue, IconWallet, IconAdmin, IconKey } from './icons.jsx'
+import { IconVerify, IconIssue, IconWallet, IconAdmin, IconKey, IconLink, IconHash } from './icons.jsx'
 import Verify from './pages/Verify.jsx'
 import Issue from './pages/Issue.jsx'
 import Wallet from './pages/Wallet.jsx'
 import Admin from './pages/Admin.jsx'
 import WalletId from './pages/WalletId.jsx'
+import Share from './pages/Share.jsx'
+import Ledger from './pages/Ledger.jsx'
+import IssuerProfile from './pages/IssuerProfile.jsx'
 
 const PAGES = {
   verify: { label: 'Verify', Icon: IconVerify, tint: 'green', hint: 'anyone' },
   issue: { label: 'Issue', Icon: IconIssue, tint: 'yellow', hint: 'issuers' },
   wallet: { label: 'Student wallet', Icon: IconWallet, tint: 'blue', hint: 'students' },
+  share: { label: 'Share selectively', Icon: IconHash, tint: 'blue', hint: 'holders' },
   id: { label: 'Get wallet ID', Icon: IconKey, tint: 'orange', hint: 'new users' },
+  ledger: { label: 'Live ledger', Icon: IconLink, tint: 'green', hint: 'everyone' },
+  issuer: { label: 'Issuer profile', Icon: IconAdmin, tint: 'pink', hint: '', hidden: true },
   admin: { label: 'Admin', Icon: IconAdmin, tint: 'pink', hint: 'registry' },
 }
 
@@ -69,7 +75,7 @@ export default function App() {
         </a>
         <p className="side-label">PAGES</p>
         <nav>
-          {Object.entries(PAGES).map(([k, { label, Icon, tint, hint }]) => (
+          {Object.entries(PAGES).filter(([, p]) => !p.hidden).map(([k, { label, Icon, tint, hint }]) => (
             <a key={k} href={`#/${k}`} className={page === k ? 'on' : ''}>
               <span className={`tile ${tint}`}><Icon size={16} /></span>
               <span className="nav-text">{label}</span>
@@ -123,13 +129,19 @@ export default function App() {
               <p>Run <code>npm run chain</code> and <code>npm run deploy:local</code> (or deploy to Orchard), then reload.</p>
             </div>
           ) : page === 'verify' ? (
-            <Verify initialId={params.get('id')} />
+            <Verify initialId={params.get('id')} initialProof={params.get('proof')} />
           ) : page === 'issue' ? (
             <Issue wallet={wallet} />
           ) : page === 'wallet' ? (
             <Wallet wallet={wallet} />
           ) : page === 'id' ? (
             <WalletId />
+          ) : page === 'share' ? (
+            <Share />
+          ) : page === 'ledger' ? (
+            <Ledger />
+          ) : page === 'issuer' ? (
+            <IssuerProfile addr={params.get('addr')} />
           ) : (
             <Admin wallet={wallet} />
           )}
