@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Papa from 'papaparse'
 import JSZip from 'jszip'
-import { reader, issueBatch, revokeCert, newCertId, hashBytes, isAddress, explain, shortHex, cfg, isLocal, explorerTx } from '../chain.js'
+import { reader, issueBatch, revokeCert, newCertId, hashBytes, isAddress, explain, shortHex, cfg, isLocal, explorerTx, explorerAddress, txIndex } from '../chain.js'
 import { buildCertificatePdf, download, fileName, verifyUrl } from '../certificate.js'
 import { TYPES, TYPE_NAMES, COMMON, fieldsOf, blankFor, validate, keyOfColumn, normalise, templateRows, colOf } from '../credentials.js'
 import { readRecipients, readDelimited } from '../importers.js'
@@ -56,7 +56,7 @@ export default function Issue({ wallet }) {
       <section className="hero">
         <h1>Issue certificates</h1>
         <p className="muted">
-          Signed as <b>{issuer.name}</b> · {shortHex(wallet.address)}
+          Signed as <b>{issuer.name}</b> · <Addr a={wallet.address} />
         </p>
       </section>
       <div className="tabs">
@@ -312,6 +312,7 @@ function Bulk({ wallet, issuer, onDone }) {
                         <button className="small" onClick={() => download(r.cert.bytes, fileName(r.cert))}>PDF</button>
                         <CopyLink id={r.cert.certId} small />
                         {r.cert.email && <a className="btn small" href={mailto(r.cert, issuer.name)}>Email</a>}
+                        <TxLink hash={r.tx} label="Tx ↗" />
                       </div>
                     )}
                   </td>
@@ -342,6 +343,7 @@ function Bulk({ wallet, issuer, onDone }) {
 
 function Issued({ wallet, refresh }) {
   const [list, setList] = useState(null)
+  const [txs, setTxs] = useState({ issued: {}, revoked: {} })
   const [err, setErr] = useState('')
   const [n, setN] = useState(0)
 
@@ -350,6 +352,8 @@ function Issued({ wallet, refresh }) {
       const ids = await reader.certsOfIssuer(wallet.address)
       const certs = await Promise.all(ids.map(async (id) => ({ id, ...(await reader.getCertificate(id)).toObject() })))
       setList(certs.reverse())
+      const [issued, revoked] = await Promise.all([txIndex('CertificateIssued', null, wallet.address), txIndex('CertificateRevoked', null, wallet.address)])
+      setTxs({ issued, revoked })
     })().catch((e) => setErr(explain(e)))
   }, [wallet.address, refresh, n])
 
@@ -373,15 +377,19 @@ function Issued({ wallet, refresh }) {
         <p className="muted">Nothing issued yet.</p>
       ) : (
         <table>
-          <thead><tr><th>Certificate</th><th>Type</th><th>Holder</th><th>Issued</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Certificate</th><th>Type</th><th>Holder</th><th>Issued</th><th>Status</th><th>On Quaiscan</th><th /></tr></thead>
           <tbody>
             {list.map((c) => (
               <tr key={c.id}>
                 <td className="mono"><a href={`#/verify?id=${c.id}`}>{shortHex(c.id)}</a></td>
                 <td>{c.credType}</td>
-                <td className="mono">{shortHex(c.student)}</td>
+                <td className="mono"><Addr a={c.student} /></td>
                 <td>{new Date(Number(c.issuedAt) * 1000).toLocaleString()}</td>
                 <td>{Number(c.revokedAt) ? `Revoked: ${c.revokeReason}` : 'Valid'}</td>
+                <td>
+                  <TxLink hash={txs.issued[c.id]} label="Issue tx ↗" />
+                  {txs.revoked[c.id] && <><br /><TxLink hash={txs.revoked[c.id]} label="Revoke tx ↗" /></>}
+                </td>
                 <td>{!Number(c.revokedAt) && <button className="ghost small" onClick={() => revoke(c.id)}>Revoke</button>}</td>
               </tr>
             ))}
@@ -416,7 +424,12 @@ const L = ({ label, children }) => (
   </label>
 )
 const Gate = ({ text }) => <div className="card"><p>{text}</p></div>
-const TxLink = ({ hash }) => {
+const TxLink = ({ hash, label = 'View transaction on Quaiscan ↗' }) => {
+  if (!hash) return <span className="muted">…</span>
   const url = explorerTx(hash)
-  return url ? <a href={url} target="_blank" rel="noreferrer">View transaction ↗</a> : <span className="mono muted">tx {shortHex(hash)}</span>
+  return url ? <a className="ext" href={url} target="_blank" rel="noreferrer">{label}</a> : <span className="mono muted">tx {shortHex(hash)}</span>
+}
+const Addr = ({ a }) => {
+  const url = explorerAddress(a)
+  return url ? <a className="mono" href={url} target="_blank" rel="noreferrer">{shortHex(a)} ↗</a> : <span className="mono">{shortHex(a)}</span>
 }

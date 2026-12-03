@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { reader, writer, isAddress, explain, shortHex, sameAddr } from '../chain.js'
+import { reader, writer, isAddress, explain, shortHex, sameAddr, explorerAddress, explorerTx, txIndex } from '../chain.js'
 
 export default function Admin({ wallet }) {
   const [owner, setOwner] = useState(null)
@@ -9,12 +9,14 @@ export default function Admin({ wallet }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [n, setN] = useState(0)
+  const [regTx, setRegTx] = useState({})
 
   useEffect(() => {
     ;(async () => {
       setOwner(await reader.owner())
       const list = await reader.getIssuers()
       setIssuers(await Promise.all(list.map(async (a) => ({ address: a, ...(await reader.getIssuer(a)).toObject() }))))
+      setRegTx(await txIndex('IssuerRegistered'))
     })().catch((e) => setErr(explain(e)))
   }, [n])
 
@@ -49,7 +51,7 @@ export default function Admin({ wallet }) {
       <section className="hero">
         <h1>Issuer registry</h1>
         <p className="muted">
-          Only approved institutions can issue. The admin ({owner ? shortHex(owner) : '…'}) plays the accreditation body.
+          Only approved institutions can issue. The admin ({owner ? shortHex(owner) : '…'}) plays the accreditation body. An institution without an address can create one on the <a href="#/id">Get wallet ID</a> page.
         </p>
       </section>
       {isAdmin ? (
@@ -66,14 +68,15 @@ export default function Admin({ wallet }) {
       {err && <p className="banner bad">{err}</p>}
       <div className="card">
         <table>
-          <thead><tr><th>Institution</th><th>Address</th><th>Since</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Institution</th><th>Address</th><th>Since</th><th>Status</th><th>Approval tx</th><th /></tr></thead>
           <tbody>
             {issuers.map((i) => (
               <tr key={i.address}>
                 <td>{i.name}</td>
-                <td className="mono">{shortHex(i.address)}</td>
+                <td className="mono">{explorerAddress(i.address) ? <a href={explorerAddress(i.address)} target="_blank" rel="noreferrer">{shortHex(i.address)} ↗</a> : shortHex(i.address)}</td>
                 <td>{new Date(Number(i.registeredAt) * 1000).toLocaleDateString()}</td>
                 <td>{i.active ? 'Active' : 'Suspended'}</td>
+                <td>{regTx[i.address] && explorerTx(regTx[i.address]) ? <a className="ext" href={explorerTx(regTx[i.address])} target="_blank" rel="noreferrer">{shortHex(regTx[i.address])} ↗</a> : '—'}</td>
                 <td>
                   {isAdmin && (
                     <button className="ghost small" disabled={busy} onClick={() => act((c) => c.setIssuerActive(i.address, !i.active))}>

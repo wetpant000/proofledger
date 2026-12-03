@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cfg, deployed, isLocal, connectWallet, explain, shortHex, explorerAddress } from './chain.js'
-import { IconVerify, IconIssue, IconWallet, IconAdmin } from './icons.jsx'
+import { IconVerify, IconIssue, IconWallet, IconAdmin, IconKey } from './icons.jsx'
 import Verify from './pages/Verify.jsx'
 import Issue from './pages/Issue.jsx'
 import Wallet from './pages/Wallet.jsx'
 import Admin from './pages/Admin.jsx'
+import WalletId from './pages/WalletId.jsx'
 
 const PAGES = {
   verify: { label: 'Verify', Icon: IconVerify, tint: 'green', hint: 'anyone' },
   issue: { label: 'Issue', Icon: IconIssue, tint: 'yellow', hint: 'issuers' },
   wallet: { label: 'Student wallet', Icon: IconWallet, tint: 'blue', hint: 'students' },
+  id: { label: 'Get wallet ID', Icon: IconKey, tint: 'orange', hint: 'new users' },
   admin: { label: 'Admin', Icon: IconAdmin, tint: 'pink', hint: 'registry' },
 }
 
@@ -44,6 +46,19 @@ export default function App() {
   useEffect(() => {
     if (isLocal) connect(devIndex)
   }, [devIndex])
+
+  // Pelagus: follow account switches, so the page never signs as an account Pelagus no longer has selected
+  const connected = useRef(false)
+  connected.current = !!wallet
+  useEffect(() => {
+    if (isLocal || !window.pelagus?.on) return
+    const onAccounts = (accs) => {
+      if (!accs || !accs.length) setWallet(null)
+      else if (connected.current) connect()
+    }
+    window.pelagus.on('accountsChanged', onAccounts)
+    return () => window.pelagus.removeListener?.('accountsChanged', onAccounts)
+  }, [])
 
   return (
     <div className="shell">
@@ -113,6 +128,8 @@ export default function App() {
             <Issue wallet={wallet} />
           ) : page === 'wallet' ? (
             <Wallet wallet={wallet} />
+          ) : page === 'id' ? (
+            <WalletId />
           ) : (
             <Admin wallet={wallet} />
           )}

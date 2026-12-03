@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { reader, isAddress, explain, shortHex, did } from '../chain.js'
+import { reader, isAddress, explain, shortHex, did, explorerAddress, explorerTx, txIndex } from '../chain.js'
 import { verifyUrl } from '../certificate.js'
 
 export default function Wallet({ wallet }) {
@@ -7,6 +7,7 @@ export default function Wallet({ wallet }) {
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState('')
+  const [txs, setTxs] = useState({})
 
   useEffect(() => {
     if (wallet?.address) setAddr(wallet.address)
@@ -27,6 +28,7 @@ export default function Wallet({ wallet }) {
         })
       )
       setList(certs.reverse())
+      setTxs(await txIndex('CertificateIssued', null, null, addr))
     })().catch((e) => setErr(explain(e)))
   }, [addr])
 
@@ -47,7 +49,13 @@ export default function Wallet({ wallet }) {
           <span>Student address</span>
           <input value={addr} onChange={(e) => setAddr(e.target.value.trim())} placeholder="0x…" />
         </label>
-        {isAddress(addr) && <p className="mono muted">{did(addr)}</p>}
+        {isAddress(addr) && (
+          <div className="row">
+            <span className="mono muted">{did(addr)}</span>
+            {explorerAddress(addr) && <a className="btn small" href={explorerAddress(addr)} target="_blank" rel="noreferrer">This address on Quaiscan ↗</a>}
+          </div>
+        )}
+        {!isAddress(addr) && <p className="muted">No address yet? Create one on the <a href="#/id">Get wallet ID</a> page.</p>}
       </div>
       {err && <p className="banner bad">{err}</p>}
       {list && !list.length && <p className="muted">No credentials for this address yet.</p>}
@@ -65,6 +73,7 @@ export default function Wallet({ wallet }) {
               <div className="row">
                 <a className="btn ghost small" href={`#/verify?id=${c.id}`}>Open</a>
                 <button className="small" onClick={() => copy(c.id)}>{copied === c.id ? 'Copied ✓' : 'Copy verify link'}</button>
+                {txs[c.id] && explorerTx(txs[c.id]) && <a className="btn small" href={explorerTx(txs[c.id])} target="_blank" rel="noreferrer">Tx ↗</a>}
               </div>
             </div>
           )

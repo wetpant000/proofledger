@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
-import { hashBytes, verifyByHash, verifyById, explain, shortHex, explorerAddress, cfg, did, reader } from '../chain.js'
+import { hashBytes, verifyByHash, verifyById, explain, shortHex, explorerAddress, explorerTx, issueTxOf, revokeTxOf, cfg, did, reader } from '../chain.js'
 import { IconPlus, IconCamera, IconHash, IconKey, IconLink } from '../icons.jsx'
 import { decodeQr } from '../qr.js'
 
@@ -202,7 +202,18 @@ function Result({ r }) {
       </div>
     )
   }
+  return <Found r={r} />
+}
+
+function Found({ r }) {
   const revoked = r.status === 'REVOKED'
+  const [txs, setTxs] = useState({})
+  useEffect(() => {
+    setTxs({})
+    Promise.all([issueTxOf(r.certId), revoked ? revokeTxOf(r.certId) : null])
+      .then(([issue, revoke]) => setTxs({ issue, revoke, done: true }))
+      .catch(() => setTxs({ done: true }))
+  }, [r.certId, revoked])
   return (
     <div className={`verdict ${revoked ? 'rv' : 'ok'}`}>
       <span className="tag">{revoked ? 'REVOKED' : 'VALID'}</span>
@@ -223,7 +234,9 @@ function Result({ r }) {
         <Field k="Issued" v={new Date(r.issuedAt * 1000).toLocaleString()} />
         <Field k="Issuer" v={`${r.issuerName} ${r.issuerActive ? '(approved issuer)' : '(issuer no longer active)'}`} />
         <Field k="Issuer address" v={r.issuer} mono link={explorerAddress(r.issuer)} />
-        <Field k="Holder (DID)" v={did(r.student)} mono />
+        <Field k="Holder (DID)" v={did(r.student)} mono link={explorerAddress(r.student)} />
+        <Field k="Issue transaction" v={txs.issue ? `${shortHex(txs.issue, 10)} ↗` : txs.done ? '—' : 'looking up…'} mono link={txs.issue && explorerTx(txs.issue)} />
+        {revoked && <Field k="Revocation transaction" v={txs.revoke ? `${shortHex(txs.revoke, 10)} ↗` : txs.done ? '—' : 'looking up…'} mono link={txs.revoke && explorerTx(txs.revoke)} />}
         <Field k="Issuer signature" v={r.signatureOk ? '✓ Valid: signed by the issuer’s key' : '✗ Does not match the issuer'} />
         {r.via === 'file' && <Field k="File fingerprint" v={`${r.fileHash} ✓ matches the ledger`} mono />}
         <Field k="Certificate ID" v={r.certId} mono />

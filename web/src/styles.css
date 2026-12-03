@@ -57,6 +57,7 @@ code, .mono { font-family: var(--mono); }
 .tile.yellow { background: #ffeaa0; }
 .tile.blue { background: #d3ddff; }
 .tile.pink { background: #ffd6e4; }
+.tile.orange { background: #ffd9b3; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { height: 56px; border-bottom: var(--line); display: flex; align-items: center; gap: 16px; padding: 0 40px; background: var(--paper); position: sticky; top: 0; z-index: 5; }
@@ -188,3 +189,8 @@ tr.badrow td { background: #ffd9d6; font-weight: 700; }
   .hero-grid { grid-template-columns: 1fr; }
   .topbar .pill:not(.green) { display: none; }
 }
+
+.idrow { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.idrow img { border: var(--line); border-radius: 4px; background: #fff; }
+.steps-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.ext { font-weight: 700; white-space: nowrap; }

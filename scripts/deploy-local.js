@@ -27,6 +27,7 @@ async function main() {
   const roles = ['Admin (accreditation body)', 'Anna University (issuer)', 'Student: Ravi', 'Student: Priya', 'Student: Arjun']
   const out = {
     network: 'local',
+    deployBlock: 0,
     chainId: 31337,
     rpc: 'http://127.0.0.1:8545',
     address,

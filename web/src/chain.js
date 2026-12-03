@@ -30,6 +30,25 @@ export const sameAddr = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCas
 export const explorerAddress = (a) => (dep.explorer ? `${dep.explorer}/address/${a}` : null)
 export const explorerTx = (h) => (dep.explorer ? `${dep.explorer}/tx/${h}` : null)
 
+// ── transactions behind on-chain records (from the contract's events) ──
+const fromBlock = dep.deployBlock ?? 0
+/** Map of the first indexed argument → transaction hash, for one event, filtered by indexed args. */
+export async function txIndex(event, ...args) {
+  const logs = await reader.queryFilter(reader.filters[event](...args), fromBlock, 'latest')
+  return Object.fromEntries(logs.map((l) => [String(l.args[0]), l.transactionHash]))
+}
+export const issueTxOf = async (certId) => (await txIndex('CertificateIssued', certId))[certId] || null
+export const revokeTxOf = async (certId) => (await txIndex('CertificateRevoked', certId))[certId] || null
+
+// ── new wallets for students and institutions (created in the browser, never sent anywhere) ──
+export function newWallet() {
+  if (isLocal) return ethers.Wallet.createRandom()
+  for (;;) {
+    const w = new quais.Wallet(quais.hexlify(quais.randomBytes(32)))
+    if (quais.getZoneForAddress(w.address) === quais.Zone.Cyprus1 && quais.isQuaiAddress(w.address)) return w
+  }
+}
+
 // ── the exact digests the contract checks ──
 const coder = L.AbiCoder.defaultAbiCoder()
 export const certDigest = (c) =>
@@ -57,8 +76,24 @@ export async function connectWallet(devIndex) {
 
 export const writer = (signer) => new L.Contract(dep.address, dep.abi, signer)
 
+/** Before signing: make sure Pelagus still has the connected account selected and authorised for this site. */
+async function freshSigner(signer) {
+  if (isLocal) return signer
+  const expected = await signer.getAddress()
+  const provider = new quais.BrowserProvider(window.pelagus)
+  const accounts = await provider.send('quai_requestAccounts', []) // re-asks for permission if it was lost
+  const active = accounts?.[0]
+  if (!sameAddr(active, expected))
+    throw new Error(
+      `Pelagus is set to account ${shortHex(active)}, but this page is connected as ${shortHex(expected)}. ` +
+        `Switch Pelagus back to ${shortHex(expected)}, or click Connect Pelagus to act as the new account.`
+    )
+  return provider.getSigner(expected)
+}
+
 /** Signs and registers certificates in ONE transaction. items: [{certId, docHash, student, credType}] */
 export async function issueBatch(signer, items, onStage = () => {}) {
+  signer = await freshSigner(signer)
   const digests = items.map(certDigest)
   onStage('Sign the batch fingerprint in your wallet…')
   const signature = await signer.signMessage(L.getBytes(batchHash(digests)))
@@ -77,6 +112,7 @@ export async function issueBatch(signer, items, onStage = () => {}) {
 }
 
 export async function revokeCert(signer, certId, reason) {
+  signer = await freshSigner(signer)
   const c = writer(signer)
   const from = await signer.getAddress()
   await reader.revoke.staticCall(certId, reason, { from })
@@ -154,6 +190,8 @@ export function explain(e) {
   const inner = e?.error?.message || e?.info?.error?.message || e?.error?.data?.message
   const all = `${e?.message || ''} ${inner || ''}`
   if (e?.code === 'ACTION_REJECTED' || /reject|denied|cancel|closed/i.test(all)) return 'You cancelled or closed the wallet popup.'
+  if (/not been authori[sz]ed|unauthori[sz]ed/i.test(all))
+    return 'Pelagus has not authorised this site for the selected account. Open Pelagus, select your issuer account, then click Connect Pelagus again.'
   if (/insufficient funds/i.test(all)) return 'The issuer wallet does not have enough QUAI for the fee.'
   if (/nonce/i.test(all)) return 'Wallet nonce out of sync: wait for pending transactions, or reset the account in Pelagus, then retry.'
   if (inner) return `Wallet error: ${inner}${e?.payload?.method ? ` (during ${e.payload.method})` : ''}`

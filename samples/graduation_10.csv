@@ -1,0 +1,11 @@
+student_name,roll_no,student_address,email,programme,branch,grade,result,date
+Aarav Sharma,1BM22CS001,0x004C822E6a5019c5F0E55BDd5952b7bDe1ffb099,aarav.sharma@example.com,Bachelor of Engineering,Computer Science and Engineering,9.12,First Class with Distinction,2026-07-15
+Diya Nair,1BM22CS014,0x000170f6A0285A435a789ad7097112720B8fdA5E,diya.nair@example.com,Bachelor of Engineering,Computer Science and Engineering,8.76,First Class with Distinction,2026-07-15
+Rohan Gupta,1BM22IS022,0x000bF11bD2622b7F7F6222CC643A5daef7488BAE,rohan.gupta@example.com,Bachelor of Engineering,Information Science and Engineering,7.94,First Class,2026-07-15
+Ananya Reddy,1BM22EC031,0x004b12eF62b6A726987861f5638A908b2a045Ac3,ananya.reddy@example.com,Bachelor of Engineering,Electronics and Communication Engineering,8.41,First Class with Distinction,2026-07-15
+Kabir Singh,1BM22ME045,0x0073C003c30693132196c0C50d8Fa31f86658E80,kabir.singh@example.com,Bachelor of Engineering,Mechanical Engineering,6.88,First Class,2026-07-15
+Meera Iyer,1BM22CS052,0x0004DED7216BA88D8DCe7CF39b39d2D7b5cD5FD5,meera.iyer@example.com,Bachelor of Engineering,Computer Science and Engineering,9.45,First Class with Distinction,2026-07-15
+Arjun Patel,1BM22EE063,0x004df30004Ad88a1A044F3C1Bb8128C761bF8833,arjun.patel@example.com,Bachelor of Engineering,Electrical and Electronics Engineering,7.21,First Class,2026-07-15
+Sneha Kulkarni,1BM22AI071,0x00330a7c8DD46fC9374913bEFd7d5B9622576cd2,sneha.kulkarni@example.com,Bachelor of Engineering,Artificial Intelligence and Machine Learning,8.05,First Class with Distinction,2026-07-15
+Vikram Rao,1BM22CV084,0x005895d3D4501b7eAb8FcEc07F3b484554A41BC4,vikram.rao@example.com,Bachelor of Engineering,Civil Engineering,6.42,Second Class,2026-07-15
+Priya Menon,1BM22CS096,0x00107bB7B788C87E11357C72561e8Ff1a0961Dd2,priya.menon@example.com,Bachelor of Engineering,Computer Science and Engineering,8.63,First Class with Distinction,2026-07-15

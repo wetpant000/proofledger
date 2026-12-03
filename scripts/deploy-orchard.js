@@ -72,6 +72,7 @@ async function main() {
     state.address = await c.getAddress()
     state.deployTx = c.deploymentTransaction().hash
     state.deployer = wallet.address
+    state.deployBlock = (await provider.getTransactionReceipt(state.deployTx)).blockNumber
     writeJson(STATE_FILE, state)
     console.log('Deployed at', state.address)
   }
@@ -95,8 +96,13 @@ async function main() {
     console.log('Admin tx   ', tx.hash, '→', ADMIN)
   }
 
+  if (state.deployBlock == null) {
+    state.deployBlock = (await provider.getTransactionReceipt(state.deployTx)).blockNumber
+    writeJson(STATE_FILE, state)
+  }
   writeJson(WEB_FILE, {
     network: 'orchard',
+    deployBlock: state.deployBlock,
     chainId: Number(chainId),
     rpc,
     address: state.address,

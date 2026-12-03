@@ -1,5 +1,6 @@
 {
   "network": "orchard",
+  "deployBlock": 8414375,
   "chainId": 15000,
   "rpc": "https://orchard.rpc.quai.network",
   "address": "0x0055B8bc85976fE10AD64598D7030B3FAE18eCf6",
