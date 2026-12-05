@@ -1,0 +1,9 @@
+student_name,roll_no,student_address,email,credential_type,programme,role,hours,start,end
+Indu Kumari,NSS26-001,0x000b2E8b754E96be2161CD166FB43Be785B4900B,indu.kumari@example.com,Volunteering,NSS Blood Donation Drive,Camp coordinator,48,2026-08-01,2026-08-31
+Jagadish B,NSS26-002,0x005f325AeDaA6208C9a69C40B6f30fCeb73b1FD2,jagadish.b@example.com,Volunteering,NSS Blood Donation Drive,Registration desk,24,2026-08-01,2026-08-31
+Keerthana S,NSS26-003,0x0022944Be396605e3D6769C45Dee5F5476C8204E,keerthana.s@example.com,Volunteering,NSS Blood Donation Drive,Donor counselling,32,2026-08-01,2026-08-31
+Lokesh M,NSS26-004,0x0035f12AeF39E1873b7b1008B01d8A4d05AB2c18,lokesh.m@example.com,Volunteering,NSS Blood Donation Drive,Logistics,20,2026-08-01,2026-08-31
+Monisha R,NSS26-005,0x0023321366d25E38f5abC4620676fEE9ADB72A9C,monisha.r@example.com,Volunteering,NSS Blood Donation Drive,Awareness drive,36,2026-08-01,2026-08-31
+Nandan K,NSS26-006,0x003aa0C38582A4E1C6cE3aB8C5113ff801E56338,nandan.k@example.com,Volunteering,NSS Blood Donation Drive,First aid support,28,2026-08-01,2026-08-31
+Prathiksha V,NSS26-007,0x00357c534C3b6144171BFD1Fe1176e49cf3B6581,prathiksha.v@example.com,Volunteering,NSS Blood Donation Drive,Social media,16,2026-08-01,2026-08-31
+Rakesh T,NSS26-008,0x0065d512aF583149182BC10C9FCFA6D73E18c056,rakesh.t@example.com,Volunteering,NSS Blood Donation Drive,Logistics,22,2026-08-01,2026-08-31

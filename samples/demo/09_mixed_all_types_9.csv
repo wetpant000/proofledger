@@ -1,0 +1,10 @@
+student_name,roll_no,student_address,email,credential_type,programme,branch,grade,result,date,exam,role,organisation,start,end,project,event,achievement,course,hours,score,hackathon,position,team,designation,department,licence,number,valid_from
+Priya Sharma,1BM22CS102,0x0051ED57efA8Eb37D79f27E218C1ac1eE07fCca6,priya.sharma@example.com,Degree,Bachelor of Engineering,Computer Science and Engineering,8.61,First Class with Distinction,2026-07-15,,,,,,,,,,,,,,,,,,,
+Rahul Menon,1BM22CS118,0x0066a9B17FA697af17438f21073Dae7A3959F8EE,rahul.menon@example.com,Marksheet,Computer Science and Engineering,,8.20,PASS,2026-07-01,B.E. Semester 8,,,,,,,,,,,,,,,,,,
+Sana Qureshi,INT26-150,0x00483a2E16DFf66a120fD68E5553C56a6892364f,sana.qureshi@example.com,Internship,,,,,,,Security Analyst Intern,Cyber Cell,2026-05-15,2026-07-15,Log monitoring dashboard,,,,,,,,,,,,,
+Tarun Bhat,EMP-4200,0x0048CDeBff13Eda05e3dAbA8aB378941cE1E521D,tarun.bhat@example.com,Experience letter,,,,,,,,,2023-07-01,2026-10-31,,,,,,,,,,Software Engineer,Engineering,,,
+Usha Rani,TF26-050,0x001C95586e7CB4dE9eFCD267Ed6632B95d07eD0c,usha.rani@example.com,Event certificate,,,,,2026-09-19,,,,,,,TechFest 2026: Robo Race,Winner,,,,,,,,,,,
+Varsha Kini,NSS26-020,0x0007fbEaA7EB671f73EA3DDcBB9f9Ce5127faFfb,varsha.kini@example.com,Volunteering,NSS Tree Plantation,,,,,,Team lead,,2026-07-01,2026-07-31,,,,,30,,,,,,,,,
+Wasim Akram,FSW-2650,0x00212CF1591950717a5D7e37529497B28452513A,wasim.akram@example.com,Course / training,,,,,2026-10-15,,,,,,,,,Cloud Fundamentals,40,A,,,,,,,,
+Yogesh Pai,HK26-090,0x002E46EfD14799027293b2A331Ba63A1D4CA7Cc5,yogesh.pai@example.com,Hackathon,,,,,2026-12-01,,,,,,Flood Alert System,,,,,,Smart India Hackathon 2026,Finalist,Quantum Quokkas,,,,,
+Zainab Hussain,LIC-7100,0x000f8AE6aa3DC4dBe38BD050a378B2edD7B87765,zainab.hussain@example.com,Professional licence,,,,,,,,,,,,,,,,,,,,,,Registered Nurse,RN-2026-0199,2026-04-01

@@ -1,0 +1,11 @@
+student_name,roll_no,student_address,email,credential_type,role,organisation,start,end,project,mentor
+Ananya Iyer,INT26-101,0x001AF6A5F97EBdE98bf5BBE1e9473Aed1d03C2F9,ananya.iyer@example.com,Internship,Software Engineering Intern,Blockchain Lab,2026-06-01,2026-08-31,Built a certificate verifier on Quai,Dr. A. Rao
+Karthik Reddy,INT26-102,0x0040737eC0b567299F0507d06630ba1A2fC14aEE,karthik.reddy@example.com,Internship,Data Analyst Intern,Analytics Centre,2026-06-01,2026-07-31,Placement trend dashboard,Prof. S. Menon
+Meghana Gowda,INT26-103,0x00211fA3933f1fE173bae48406B5e12751Df74B8,meghana.gowda@example.com,Internship,Cybersecurity Intern,Security Operations,2026-06-01,2026-07-31,Phishing detection rules,Dr. R. Kulkarni
+Rahul Verma,INT26-104,0x005561FD16B5876B6155bE250b72040BD3e507dd,rahul.verma@example.com,Internship,Frontend Developer Intern,Web Team,2026-06-01,2026-08-31,College events portal in React,Ms. P. Shetty
+Sneha Patil,INT26-105,0x00439edb9EE4c8F7cAEaA75a120a81C1bb7D0e0d,sneha.patil@example.com,Internship,Machine Learning Intern,AI Research Group,2026-06-01,2026-07-31,Crop disease classifier,Dr. V. Krishnan
+Arjun Nair,INT26-106,0x004A152E02d5Dc18963B0AD9d170bdc07C2F5198,arjun.nair@example.com,Internship,Cloud Engineering Intern,IT Infrastructure,2026-06-01,2026-07-31,Migrated lab servers to containers,Mr. K. Das
+Pooja Hegde,INT26-107,0x000f9e8D9d0f65D95cE399924D02fDDB3f2a9D22,pooja.hegde@example.com,Internship,UI/UX Design Intern,Design Studio,2026-06-01,2026-08-31,Student app redesign,Ms. L. Fernandes
+Vikram Singh,INT26-108,0x00258adD0136C7Cb2c5C235cE973F2E2426363B8,vikram.singh@example.com,Internship,Embedded Systems Intern,IoT Lab,2026-06-01,2026-07-31,Smart energy meter prototype,Dr. M. Bhat
+Divya Rao,INT26-109,0x006B039b63F69FD0616De4cd4E3975b1c92406b2,divya.rao@example.com,Internship,Backend Developer Intern,Platform Team,2026-06-01,2026-07-31,REST API for library system,Mr. S. Kamath
+Mohammed Faizan,INT26-110,0x000CEd0a95C9D038e93Ddb4477a1B6352Fe744B5,mohammed.faizan@example.com,Internship,DevOps Intern,Platform Team,2026-06-01,2026-08-31,CI pipeline with automated tests,Mr. S. Kamath

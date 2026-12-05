@@ -33,9 +33,37 @@ export const explorerTx = (h) => (dep.explorer ? `${dep.explorer}/tx/${h}` : nul
 
 // ── transactions behind on-chain records (from the contract's events) ──
 const fromBlock = dep.deployBlock ?? 0
+// Public Quai nodes return logs for at most 10,000 blocks per request, so long ranges are read in chunks.
+const LOG_SPAN = 10000
+// At most 2 log requests in flight across the whole app: the public node rate-limits bursts
+// (the browser then reports a CORS failure), so requests queue here and a failed one is retried.
+let inFlight = 0
+const waiting = []
+async function limited(fn) {
+  if (inFlight >= 2) await new Promise((go) => waiting.push(go))
+  inFlight++
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try { return await fn() } catch (e) {
+        if (attempt >= 3) throw e
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
+      }
+    }
+  } finally {
+    inFlight--
+    waiting.shift()?.()
+  }
+}
+async function eventLogs(filter) {
+  if (isLocal) return reader.queryFilter(filter, fromBlock, 'latest')
+  const head = await readProvider.getBlockNumber(quais.Shard.Cyprus1)
+  const ranges = []
+  for (let a = fromBlock; a <= head; a += LOG_SPAN) ranges.push([a, Math.min(a + LOG_SPAN - 1, head)])
+  return (await Promise.all(ranges.map(([a, b]) => limited(() => reader.queryFilter(filter, a, b))))).flat()
+}
 /** Map of the first indexed argument → transaction hash, for one event, filtered by indexed args. */
 export async function txIndex(event, ...args) {
-  const logs = await reader.queryFilter(reader.filters[event](...args), fromBlock, 'latest')
+  const logs = await eventLogs(reader.filters[event](...args))
   return Object.fromEntries(logs.map((l) => [String(l.args[0]), l.transactionHash]))
 }
 export const issueTxOf = async (certId) => (await txIndex('CertificateIssued', certId))[certId] || null
@@ -159,7 +187,7 @@ const anchoredItem = (log) => ({
   block: log.blockNumber,
 })
 const anchoredLogs = async (...args) =>
-  (await reader.queryFilter(reader.filters.CertificateAnchored(...args), fromBlock, 'latest')).map(anchoredItem)
+  (await eventLogs(reader.filters.CertificateAnchored(...args))).map(anchoredItem)
 
 const receipts = new Map()
 /** All certificates of one Merkle batch, in tree order, read back from its transaction. */
@@ -239,7 +267,7 @@ const newestFirst = (rows) => rows.sort((a, b) => b.issuedAt - a.issuedAt)
 
 export async function certsOfIssuerAll(issuer) {
   const stored = await Promise.all((await reader.certsOfIssuer(issuer)).map(storedRow))
-  const batches = await reader.queryFilter(reader.filters.BatchAnchored(null, issuer), fromBlock, 'latest')
+  const batches = await eventLogs(reader.filters.BatchAnchored(null, issuer))
   const items = (await Promise.all(batches.map((b) => batchMembers(b.transactionHash)))).flat()
   return newestFirst([...stored, ...(await Promise.all(items.map(anchoredRow)))])
 }
@@ -365,7 +393,7 @@ const EVENTS = ['IssuerRegistered', 'CertificateIssued', 'CertificateAnchored', 
 
 /** Every ProofLedger event since deployment, newest first, plus totals. */
 export async function ledgerActivity() {
-  const lists = await Promise.all(EVENTS.map((e) => reader.queryFilter(reader.filters[e](), fromBlock, 'latest')))
+  const lists = await Promise.all(EVENTS.map((e) => eventLogs(reader.filters[e]())))
   const by = Object.fromEntries(EVENTS.map((e, i) => [e, lists[i]]))
   const issuerName = Object.fromEntries(by.IssuerRegistered.map((l) => [l.args.issuer, l.args.name]))
   const anchorIssuer = Object.fromEntries(by.BatchAnchored.map((l) => [Number(l.args.anchorId), l.args.issuer]))

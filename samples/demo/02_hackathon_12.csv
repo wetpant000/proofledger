@@ -1,0 +1,13 @@
+student_name,roll_no,student_address,email,credential_type,hackathon,position,team,project,date
+Rohan Kulkarni,HK26-001,0x00537B1624f2dA0D5e5bd24f7CfFd65f4743C816,rohan.kulkarni@example.com,Hackathon,CODERED 2026,Winner,Team Fabb,ProofLedger,2026-11-22
+Isha Malhotra,HK26-002,0x0051370a1d6EDd122E801603c2592B7195d00e18,isha.malhotra@example.com,Hackathon,CODERED 2026,Winner,Team Fabb,ProofLedger,2026-11-22
+Nikhil Joshi,HK26-003,0x0041D074FDB64A2EeEC7cfa2e59203f9790316f1,nikhil.joshi@example.com,Hackathon,CODERED 2026,Runner-up,Byte Busters,Smart Parking Finder,2026-11-22
+Tanvi Desai,HK26-004,0x003b15a8d89C50089A4e63DbB65e110F52c535fd,tanvi.desai@example.com,Hackathon,CODERED 2026,Runner-up,Byte Busters,Smart Parking Finder,2026-11-22
+Aditya Menon,HK26-005,0x0030D5372AB6eAa0EaA02C6160FbD6E7561c68C6,aditya.menon@example.com,Hackathon,CODERED 2026,Finalist,Null Pointers,Mental Health Chatbot,2026-11-22
+Kavya Shetty,HK26-006,0x001EC6D535B8964a673F32EdBE0677dA949A70A5,kavya.shetty@example.com,Hackathon,CODERED 2026,Finalist,Null Pointers,Mental Health Chatbot,2026-11-22
+Siddharth Rao,HK26-007,0x001AB5e24D442Be369215BFFd618fFc5c0C5eBe9,siddharth.rao@example.com,Hackathon,CODERED 2026,Special mention,Green Coders,Carbon Footprint Tracker,2026-11-22
+Lakshmi Prasad,HK26-008,0x0044ab1A8F2ed437824E4c64C2f2D4b8084E1aB9,lakshmi.prasad@example.com,Hackathon,CODERED 2026,Special mention,Green Coders,Carbon Footprint Tracker,2026-11-22
+Harsh Agarwal,HK26-009,0x004FF5Dd2293CAb8111cBfd4eB92Ea12Fc4b9270,harsh.agarwal@example.com,Hackathon,CODERED 2026,Participant,Code Crusaders,Campus Lost and Found,2026-11-22
+Riya Kapoor,HK26-010,0x004a0563d1203781a9b364478E76BAD65ECEeF95,riya.kapoor@example.com,Hackathon,CODERED 2026,Participant,Code Crusaders,Campus Lost and Found,2026-11-22
+Manoj Kumar,HK26-011,0x0061655E5BAe2197AE72070e38Dd5b0AA9B48F6f,manoj.kumar@example.com,Hackathon,CODERED 2026,Participant,Debug Dynasty,Blood Bank Locator,2026-11-22
+Shreya Bhat,HK26-012,0x001865A6BbAfFC3E23829bDCC84E2bB71d474733,shreya.bhat@example.com,Hackathon,CODERED 2026,Participant,Debug Dynasty,Blood Bank Locator,2026-11-22

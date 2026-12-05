@@ -1,0 +1,11 @@
+student_name,roll_no,student_address,email,credential_type,exam,programme,grade,result,date
+Abhishek Jain,1BM22EC011,0x0030312AF7B55dD3CE3FCedffabEB29c96b942F2,abhishek.jain@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,8.92,PASS,2026-07-20
+Bhavana Rao,1BM22EC012,0x000dd8DD332c739d854aAA99191E6A02f3bDD115,bhavana.rao@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,9.31,PASS,2026-07-20
+Chetan Hegde,1BM22EC013,0x003682b921876098D99B44c51EC90DeeFC260287,chetan.hegde@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,7.45,PASS,2026-07-20
+Disha Mehta,1BM22EC014,0x0018D7843d8f43D1B4Cd41E9136689022091a21C,disha.mehta@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,8.10,PASS,2026-07-20
+Gautham Nair,1BM22EC015,0x000B16a22EdDe332D6042731EAEE8c69C3925038,gautham.nair@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,6.88,PASS,2026-07-20
+Hamsa Prakash,1BM22EC016,0x005b30f00e6c9012d77440Ee2c65a84e033B5279,hamsa.prakash@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,9.05,PASS,2026-07-20
+Irfan Ahmed,1BM22EC017,0x0048139f5eD39f0b1E75f605e8a3750A29088320,irfan.ahmed@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,7.92,PASS,2026-07-20
+Janani Srinivasan,1BM22EC018,0x00130d5628A3956e3EA139579279f0AA5FfB756c,janani.srinivasan@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,8.64,PASS,2026-07-20
+Kushal Bose,1BM22EC019,0x0003A318f1c4f013e4C7a10B7F268764c14ee8B0,kushal.bose@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,5.20,PASS,2026-07-20
+Madhuri Joshi,1BM22EC020,0x007dEfE6Bcf8b9CaCb670fD43EBA0819689935Bb,madhuri.joshi@example.com,Marksheet,B.E. Semester 8,Electronics and Communication Engineering,8.37,PASS,2026-07-20

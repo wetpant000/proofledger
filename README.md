@@ -248,7 +248,7 @@ proofledger/
 ├── test/                         20 tests: registry, forgery, tampering, signatures, revocation, Merkle proofs, gas
 ├── scripts/                      deploy-local.js · deploy-orchard.js (dry run, resumable, admin hand-over)
 ├── deployments/                  Public deployment records
-├── samples/                      Demo CSVs (graduation_10.csv, batch_with_error.csv, …) and excel/ (5 graduating classes)
+├── samples/                      Demo CSVs (graduation_10.csv, …), excel/ (5 graduating classes), demo/ (one valid CSV per credential type, plus a mixed file)
 ├── media/                        30-second product intro video
 ├── web/public/demo.mp4          Narrated 1-minute product demo (served at /demo.mp4)
 └── web/src/
